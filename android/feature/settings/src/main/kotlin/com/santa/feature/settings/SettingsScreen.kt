@@ -1,0 +1,114 @@
+package com.santa.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.santa.core.ui.SubScreen
+import com.santa.domain.Language
+import com.santa.domain.Pairing
+
+@Composable
+fun SettingsRoute(
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SubScreen(stringResource(R.string.settings_title), onBack) {
+        state?.let { loaded ->
+            ServerSection(loaded, viewModel)
+            HorizontalDivider()
+            LanguageSection(loaded.saved.language, viewModel::onLanguageChange)
+            HorizontalDivider()
+            TextButton(onOpenAbout) { Text(stringResource(R.string.settings_about)) }
+        }
+    }
+}
+
+@Composable
+private fun ServerSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+    Text(stringResource(R.string.settings_server), style = MaterialTheme.typography.titleMedium)
+    Text(
+        when (state.saved.pairing) {
+            Pairing.PAIRED -> stringResource(R.string.settings_paired, state.saved.backendUrl)
+            Pairing.NONE -> stringResource(R.string.settings_not_paired)
+            Pairing.REJECTED -> stringResource(R.string.settings_rejected)
+        },
+    )
+    OutlinedTextField(
+        value = state.url,
+        onValueChange = viewModel::onUrlChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.settings_url)) },
+        singleLine = true,
+        enabled = !state.busy,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+    OutlinedTextField(
+        value = state.code,
+        onValueChange = viewModel::onCodeChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.settings_code)) },
+        supportingText = { Text(stringResource(R.string.settings_code_help)) },
+        singleLine = true,
+        enabled = !state.busy,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+    state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(viewModel::onPair, enabled = state.canPair) {
+            Text(stringResource(if (state.busy) R.string.settings_pairing else R.string.settings_pair))
+        }
+        if (state.saved.pairing == Pairing.PAIRED) {
+            OutlinedButton(viewModel::onUnpair, enabled = !state.busy) {
+                Text(stringResource(R.string.settings_unpair))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageSection(selected: Language, onSelect: (Language) -> Unit) {
+    Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.settings_language_help), style = MaterialTheme.typography.bodySmall)
+    Column(Modifier.selectableGroup()) {
+        for (language in Language.entries) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(language == selected, role = Role.RadioButton) { onSelect(language) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(selected = language == selected, onClick = null)
+                Text(language.nativeName)
+            }
+        }
+    }
+}

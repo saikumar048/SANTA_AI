@@ -1,0 +1,23 @@
+<resources>
+    <string name="assistant_title">SANTA</string>
+    <string name="assistant_open_settings">Settings</string>
+    <string name="assistant_empty">Type a message in English, తెలుగు, हिन्दी, தமிழ், ಕನ್ನಡ or മലയാളം, or mix them with English. SANTA replies the same way.</string>
+    <string name="assistant_input_hint">Message SANTA</string>
+    <string name="assistant_send">Send</string>
+    <string name="assistant_mic">Voice input. Not available yet.</string>
+    <string name="assistant_mic_caption">Voice arrives in Phase 2</string>
+    <string name="assistant_thinking">SANTA is thinking…</string>
+    <string name="assistant_queued">Will send when the connection returns</string>
+    <string name="assistant_truncated">This reply was cut off because it was too long.</string>
+    <string name="assistant_retry">Try again</string>
+    <string name="assistant_context_lost">The server restarted. SANTA no longer remembers what is above this line.</string>
+
+    <string name="connection_not_paired">Not paired with a server yet</string>
+    <string name="connection_auth_failed">The server no longer accepts this phone. Pair again.</string>
+    <string name="connection_connecting">Connecting…</string>
+    <string name="connection_connected">Connected</string>
+    <string name="connection_offline">Your phone is offline</string>
+    <string name="connection_unreachable">Can\'t reach the server. Retrying…</string>
+    <string name="connection_pair">Pair</string>
+    <string name="connection_retry">Retry now</string>
+</resources>

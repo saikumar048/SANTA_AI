@@ -1,0 +1,13 @@
+{
+  "protocol_version": "1",
+  "message_id": "0e9d2c53-7d0e-4c39-8a39-0f4f8ae1b006",
+  "session_id": "5b0f6c1e-3f0a-4a53-9a53-0c2f0f0b7a11",
+  "timestamp": "2026-01-02T03:04:05.678000Z",
+  "type": "assistant_done",
+  "payload": {
+    "reply_to": "0e9d2c53-7d0e-4c39-8a39-0f4f8ae1b001",
+    "text": "నమస్కారం 🙏",
+    "stop_reason": "complete",
+    "context_reset": false
+  }
+}

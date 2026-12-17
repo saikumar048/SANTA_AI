@@ -1,0 +1,4 @@
+<resources>
+    <color name="launcher_background">#A32A2A</color>
+    <style name="Theme.Santa" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

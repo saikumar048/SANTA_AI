@@ -1,0 +1,23 @@
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_server">Server</string>
+    <string name="settings_url">Backend URL</string>
+    <string name="settings_code">Pairing code</string>
+    <string name="settings_code_help">The SANTA_PAIRING_CODE from your server\'s .env file. It is used once and not stored.</string>
+    <string name="settings_pair">Pair this phone</string>
+    <string name="settings_pairing">Pairing…</string>
+    <string name="settings_unpair">Unpair</string>
+    <string name="settings_paired">Paired with %1$s</string>
+    <string name="settings_not_paired">Not paired</string>
+    <string name="settings_rejected">The server no longer accepts this phone. Pair again.</string>
+    <string name="settings_language">Reply language</string>
+    <string name="settings_language_help">Auto replies in the language you write in.</string>
+    <string name="settings_about">About and permissions</string>
+
+    <string name="pair_malformed">Enter an address like https://santa.example.com or http://10.0.2.2:8000.</string>
+    <string name="pair_cleartext">This build only connects over https.</string>
+    <string name="pair_wrong_code">Wrong pairing code.</string>
+    <string name="pair_throttled">Too many wrong codes. Wait a minute and try again.</string>
+    <string name="pair_unreachable">Can\'t reach that address. Check that the server is running.</string>
+    <string name="pair_unexpected">That address answered, but not like a SANTA server.</string>
+</resources>

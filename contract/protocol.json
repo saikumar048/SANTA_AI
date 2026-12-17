@@ -1,0 +1,77 @@
+{
+  "protocol_version": "1",
+  "envelope_fields": [
+    "message_id",
+    "payload",
+    "protocol_version",
+    "session_id",
+    "timestamp",
+    "type"
+  ],
+  "messages": {
+    "user_text": [
+      "language_preference",
+      "prior_turns",
+      "text"
+    ],
+    "ping": [],
+    "pong": [
+      "reply_to"
+    ],
+    "assistant_text_delta": [
+      "index",
+      "reply_to",
+      "text"
+    ],
+    "assistant_done": [
+      "context_reset",
+      "reply_to",
+      "stop_reason",
+      "text"
+    ],
+    "error": [
+      "code",
+      "message",
+      "reply_to",
+      "retryable"
+    ]
+  },
+  "reserved_types": [
+    "approval_request",
+    "approval_response",
+    "language_info",
+    "memory_proposal",
+    "tool_call",
+    "tool_result"
+  ],
+  "enums": {
+    "language_preference": [
+      "auto",
+      "en",
+      "hi",
+      "kn",
+      "ml",
+      "ta",
+      "te"
+    ],
+    "error_code": [
+      "auth_expired",
+      "busy",
+      "internal",
+      "invalid_message",
+      "llm_auth_failed",
+      "llm_bad_request",
+      "llm_not_configured",
+      "llm_rate_limited",
+      "llm_refused",
+      "llm_unavailable",
+      "message_too_long",
+      "unsupported_protocol_version",
+      "unsupported_type"
+    ],
+    "stop_reason": [
+      "complete",
+      "truncated"
+    ]
+  }
+}
