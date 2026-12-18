@@ -3,7 +3,7 @@
     <string name="about_body">SANTA (Smart Autonomous Neural Technology Assistant) is a personal assistant. This version can only chat by text. It cannot act on your phone.</string>
     <string name="about_version">Version %1$s, Phase 1</string>
     <string name="about_data_title">Where your words go</string>
-    <string name="about_data_body">Messages you send go to the server you paired with, which passes them to Claude, an AI model made by Anthropic, to write the reply. This phone keeps the conversation only while the app is running. The server keeps it in memory until it restarts. SANTA does not listen, record or look at your screen.</string>
+    <string name="about_data_body">Messages you send go to the server you paired with. The owner of that server chooses which AI service writes the reply: Anthropic (Claude), xAI (Grok), Google (Gemini), or OpenRouter, which passes them on to the company that runs the chosen model. Each of these handles your messages under its own privacy terms. This phone keeps the conversation only while the app is running. The server keeps it in memory until it restarts. SANTA does not listen, record or look at your screen.</string>
     <string name="about_now_title">Permissions used now</string>
     <string name="about_internet">Internet and network state: to reach your server and to tell you when you are offline. Android grants these without asking.</string>
     <string name="about_later_title">Not requested. Planned for later phases</string>

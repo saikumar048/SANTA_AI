@@ -58,8 +58,8 @@ Every accepted `user_text` ends in exactly one `assistant_done` or `error`, unle
 | `auth_expired` | Access token expired. Refresh and reconnect |
 | `unsupported_protocol_version`, `unsupported_type`, `invalid_message`, `message_too_long` | The message was not accepted |
 | `busy` | A reply is still in progress |
-| `llm_not_configured` | No key for the chosen provider (`XAI_API_KEY` or `ANTHROPIC_API_KEY`). There is never a stand-in reply |
-| `llm_auth_failed`, `llm_bad_request` | The provider rejected the key or the request settings |
+| `llm_not_configured` | No key for the chosen provider (`ANTHROPIC_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`). There is never a stand-in reply |
+| `llm_auth_failed`, `llm_bad_request` | The provider rejected the key or the request settings. OpenRouter also uses `llm_bad_request` for no credit, a spending limit, a blocked request or an unknown model; the message says which |
 | `llm_rate_limited`, `llm_unavailable` | Temporary. Try again |
 | `llm_refused` | Claude declined to answer (Anthropic only) |
 | `internal` | Server bug. See its log |

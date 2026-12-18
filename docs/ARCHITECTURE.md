@@ -21,14 +21,14 @@ flowchart LR
     API["api: REST + /v1/ws"]
     AUTH["auth: pairing + JWT"]
     CONV["agents: conversation turns"]
-    LLM["llm: LLMClient interface, ClaudeClient, XaiClient"]
+    LLM["llm: LLMClient interface; Claude, xAI, Gemini, OpenRouter clients"]
     SAFE["tools registry + risk policy (P3)"]:::later
     API --> AUTH
     API --> CONV --> LLM
     SAFE -.-> CONV
   end
   NET <-->|"REST + WebSocket, TLS outside debug builds"| API
-  LLM -->|"HTTPS, one provider chosen by SANTA_LLM_PROVIDER"| Provider["Claude API or xAI Grok API"]
+  LLM -->|"HTTPS, one provider chosen by SANTA_LLM_PROVIDER"| Provider["Claude, xAI, Gemini or OpenRouter API"]
   classDef later stroke-dasharray: 5 5
 ```
 
@@ -56,7 +56,7 @@ Features depend on `:domain` and `:core:ui`, never on `:core:data` or on each ot
 | `santa.api` | REST and WebSocket routes |
 | `santa.auth` | Pairing, JWTs, throttling |
 | `santa.core` | Settings from the environment, structured logs |
-| `santa.llm` | `LLMClient` interface; Claude (Anthropic SDK) and Grok (xAI Responses API over `httpx`) implementations, chosen by `SANTA_LLM_PROVIDER` |
+| `santa.llm` | `LLMClient` interface and four implementations chosen by `SANTA_LLM_PROVIDER`: Claude (Anthropic SDK), and over `httpx`: Grok (xAI Responses API), Gemini (Interactions API) and OpenRouter (Responses API) |
 | `santa.agents` | Session store and single-turn orchestration |
 | `santa.protocol` | Wire models, the source of truth for the contract |
 | `santa.prompts` | SANTA's system prompt |
@@ -78,6 +78,9 @@ Later: `santa.language` (P2), `santa.tools` and `santa.safety` (P3), `santa.memo
 | Claude Messages API, not Anthropic's hosted agents | Tools run on the phone after approval, so our backend has to own the loop | We write the loop in P3 |
 | xAI through its REST Responses API, not the gRPC `xai_sdk` | xAI recommends Responses for new integrations; plain HTTP keeps one small dependency (`httpx`) and is easy to test | We parse the event stream ourselves |
 | `store: false` on every xAI request | Otherwise xAI keeps the conversation for later retrieval (rule 4) | Each request resends the history |
+| Gemini through the REST Interactions API with `store: false`, not the `google-genai` SDK | Google names Interactions the default API and `generateContent` legacy; `store: false` keeps it stateless. Plain HTTP avoids a second large SDK | We parse the step-based event stream ourselves |
+| OpenRouter with `provider.data_collection: "deny"` on every request | Keeps messages away from upstream providers that may store or train on them (rule 4). `SANTA_OPENROUTER_ZDR=true` narrows routing to Zero Data Retention endpoints | Some models have no qualifying endpoint and return an error |
+| Model names checked at startup against the provider's naming (`claude-`, `grok-`, `gemini-`, OpenRouter `author/slug`) | A Claude model sent to xAI, or a bare name sent to OpenRouter, should stop the server, not fail on every message | A new naming scheme needs a code change |
 | Conversation in memory on both sides | Rule 4: nothing is stored without consent. The app says so if the server forgets | Lost when either process ends. The server must run as one process |
 | Stateless JWTs | No database in P1 | One device cannot be revoked alone. Rotating `SANTA_JWT_SECRET` revokes all |
 | Refresh token in app-private DataStore, excluded from backup | Android isolates it from other apps | Readable on a rooted phone. Keystore encryption is planned for P4 |

@@ -71,7 +71,7 @@ async def test_request_and_stream_mapping() -> None:
         Completed(StopReason.COMPLETE, "served-model", 7, 5),
     ]
     body = json.loads(seen[0].content)
-    assert body["model"] == "test-model"
+    assert body["model"] == "claude-test-model"
     assert body["system"] == "SYSTEM"
     assert body["messages"][1] == {"role": "assistant", "content": "yo"}
     assert body["output_config"] == {"effort": "low"}

@@ -16,7 +16,9 @@ def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "ANTHROPIC_API_KEY": None,
         "XAI_API_KEY": None,
-        "llm_model": "test-model",
+        "GEMINI_API_KEY": None,
+        "OPENROUTER_API_KEY": None,
+        "llm_model": "claude-test-model",
         "jwt_secret": "unit-test-signing-value-0123456789abcdef",
         "pairing_code": PAIRING_CODE,
         **overrides,
@@ -32,7 +34,10 @@ def _clean_env(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) 
     if request.node.get_closest_marker("live"):
         return
     for name in list(os.environ):
-        if name.startswith(("SANTA_", "ANTHROPIC_", "XAI_")) and name != "SANTA_LIVE_TEST":
+        if (
+            name.startswith(("SANTA_", "ANTHROPIC_", "XAI_", "GEMINI_", "GOOGLE_", "OPENROUTER_"))
+            and name != "SANTA_LIVE_TEST"
+        ):
             monkeypatch.delenv(name)
 
 

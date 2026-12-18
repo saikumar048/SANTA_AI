@@ -1,12 +1,12 @@
 # SANTA
 
-Smart Autonomous Neural Technology Assistant: a multilingual personal assistant for Android, with a Python backend that talks to Grok (xAI) or Claude (Anthropic), whichever you choose.
+Smart Autonomous Neural Technology Assistant: a multilingual personal assistant for Android, with a Python backend that talks to Claude (Anthropic), Grok (xAI), Gemini (Google) or any model on OpenRouter, whichever you choose.
 
 **Phase 1 of 8.** You can chat by text in English, Telugu, Hindi, Tamil, Kannada, Malayalam or a mix, and replies stream in. Voice, device actions, memory and notifications are **not implemented**. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md) and [protocol](docs/PROTOCOL.md).
 
 ## 1. Start the backend
 
-Needs [uv](https://docs.astral.sh/uv/) and an API key for xAI or Anthropic.
+Needs [uv](https://docs.astral.sh/uv/) and an API key for Anthropic, xAI, Google Gemini or OpenRouter.
 
 ```bash
 cd backend
@@ -14,7 +14,7 @@ uv sync
 cp .env.example .env
 ```
 
-Edit `.env`: set `SANTA_LLM_PROVIDER` (`xai` or `anthropic`), `SANTA_LLM_MODEL` and that provider's key (`XAI_API_KEY` or `ANTHROPIC_API_KEY`), then generate `SANTA_JWT_SECRET` and `SANTA_PAIRING_CODE` with the commands shown in the file.
+Edit `.env`: set `SANTA_LLM_PROVIDER` (`anthropic`, `xai`, `gemini` or `openrouter`), `SANTA_LLM_MODEL` and that provider's key (`ANTHROPIC_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`), then generate `SANTA_JWT_SECRET` and `SANTA_PAIRING_CODE` with the commands shown in the file.
 
 ```bash
 uv run uvicorn --factory santa.main:create_app --port 8000
@@ -65,6 +65,6 @@ These use a fake LLM or stubbed HTTP. To make one real, billed call to the provi
 | You see | Do this |
 |---|---|
 | "Can't reach the server" | Check the backend is running. On USB, run `adb reverse` again after reconnecting the cable |
-| "The SANTA server has no xAI API key" (or Claude) | Set `XAI_API_KEY` (or `ANTHROPIC_API_KEY`) in `backend/.env` and restart the backend |
+| "The SANTA server has no … API key" | Set the key the message names in `backend/.env` and restart the backend |
 | "The server no longer accepts this phone" | `SANTA_JWT_SECRET` changed or the phone was away over 30 days. Pair again |
 | Backend stops with a validation error | `.env` lacks `SANTA_LLM_MODEL`, `SANTA_JWT_SECRET` (32+ characters) or `SANTA_PAIRING_CODE` (8+), or the model or effort does not fit `SANTA_LLM_PROVIDER` |

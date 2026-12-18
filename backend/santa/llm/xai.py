@@ -10,7 +10,6 @@ Per docs.x.ai (now served from docs.grok.com), 2026-12-18:
 - `store: false`, because xAI otherwise keeps the conversation for later retrieval.
 """
 
-import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import Any
 
@@ -18,10 +17,8 @@ import httpx
 
 from santa.core.config import Settings
 from santa.llm.base import ChatMessage, Completed, LLMError, TextDelta
+from santa.llm.sse import TIMEOUT, json_events
 from santa.protocol import ErrorCode, StopReason
-
-# Reasoning can keep the stream silent for a while before the first answer token.
-_TIMEOUT = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
 
 
 class XaiClient:
@@ -30,7 +27,7 @@ class XaiClient:
         self._url = settings.xai_base_url.rstrip("/") + "/responses"
         key = settings.xai_api_key
         self._key = key.get_secret_value() if key is not None else None
-        self._http = http or httpx.AsyncClient(timeout=_TIMEOUT)
+        self._http = http or httpx.AsyncClient(timeout=TIMEOUT)
         self._options: dict[str, Any] = {"max_output_tokens": settings.llm_max_tokens}
         if settings.llm_effort:
             self._options["reasoning"] = {"effort": settings.llm_effort}
@@ -63,7 +60,7 @@ class XaiClient:
             async with self._http.stream("POST", self._url, json=body, headers=headers) as response:
                 if response.status_code != 200:
                     raise _http_error(response.status_code)
-                async for event in _events(response):
+                async for event in json_events(response, "xAI"):
                     kind = event.get("type")
                     if kind == "response.output_text.delta":
                         delta = event.get("delta")
@@ -102,26 +99,6 @@ class XaiClient:
 
     async def close(self) -> None:
         await self._http.aclose()
-
-
-async def _events(response: httpx.Response) -> AsyncGenerator[dict[str, Any], None]:
-    """Yield the JSON object of each SSE `data:` line. Other lines are ignored."""
-    async for line in response.aiter_lines():
-        if not line.startswith("data:"):
-            continue
-        data = line[5:].strip()
-        if data == "[DONE]":
-            return
-        try:
-            event = json.loads(data)
-        except json.JSONDecodeError as error:
-            raise LLMError(
-                ErrorCode.LLM_UNAVAILABLE,
-                "xAI sent a reply SANTA could not read. Try again.",
-                retryable=True,
-            ) from error
-        if isinstance(event, dict):
-            yield event
 
 
 def _http_error(status: int) -> LLMError:

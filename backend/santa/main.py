@@ -10,10 +10,10 @@ from santa import __version__
 from santa.agents.conversation import Conversation, SessionStore
 from santa.api import rest, ws
 from santa.auth.tokens import TokenService
-from santa.core.config import Settings
+from santa.core.config import PROVIDERS, Settings
 from santa.core.logging import configure_logging, log
 from santa.llm.base import LLMClient
-from santa.llm.factory import KEY_VARIABLES, create_llm
+from santa.llm.factory import create_llm
 from santa.state import AppState
 
 
@@ -35,8 +35,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             log(
                 "llm_not_configured",
                 level=logging.ERROR,
-                hint=f"Set {KEY_VARIABLES[settings.llm_provider]} in backend/.env. Until then "
-                "every message gets an error, never a made-up reply.",
+                hint=f"Set {PROVIDERS[settings.llm_provider].key_variable} in backend/.env. "
+                "Until then every message gets an error, never a made-up reply.",
             )
         yield
         await client.close()
