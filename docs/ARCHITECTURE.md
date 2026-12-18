@@ -21,14 +21,14 @@ flowchart LR
     API["api: REST + /v1/ws"]
     AUTH["auth: pairing + JWT"]
     CONV["agents: conversation turns"]
-    LLM["llm: LLMClient interface, ClaudeClient"]
+    LLM["llm: LLMClient interface, ClaudeClient, XaiClient"]
     SAFE["tools registry + risk policy (P3)"]:::later
     API --> AUTH
     API --> CONV --> LLM
     SAFE -.-> CONV
   end
   NET <-->|"REST + WebSocket, TLS outside debug builds"| API
-  LLM -->|HTTPS| Claude["Claude API"]
+  LLM -->|"HTTPS, one provider chosen by SANTA_LLM_PROVIDER"| Provider["Claude API or xAI Grok API"]
   classDef later stroke-dasharray: 5 5
 ```
 
@@ -56,7 +56,7 @@ Features depend on `:domain` and `:core:ui`, never on `:core:data` or on each ot
 | `santa.api` | REST and WebSocket routes |
 | `santa.auth` | Pairing, JWTs, throttling |
 | `santa.core` | Settings from the environment, structured logs |
-| `santa.llm` | `LLMClient` interface and the Claude implementation |
+| `santa.llm` | `LLMClient` interface; Claude (Anthropic SDK) and Grok (xAI Responses API over `httpx`) implementations, chosen by `SANTA_LLM_PROVIDER` |
 | `santa.agents` | Session store and single-turn orchestration |
 | `santa.protocol` | Wire models, the source of truth for the contract |
 | `santa.prompts` | SANTA's system prompt |
@@ -76,6 +76,8 @@ Later: `santa.language` (P2), `santa.tools` and `santa.safety` (P3), `santa.memo
 |---|---|---|
 | `minSdk 28` | Covers nearly all phones in use, and needs no workarounds for TLS, adaptive icons or the P2 foreground-service permission | Excludes Android 8.1 and older |
 | Claude Messages API, not Anthropic's hosted agents | Tools run on the phone after approval, so our backend has to own the loop | We write the loop in P3 |
+| xAI through its REST Responses API, not the gRPC `xai_sdk` | xAI recommends Responses for new integrations; plain HTTP keeps one small dependency (`httpx`) and is easy to test | We parse the event stream ourselves |
+| `store: false` on every xAI request | Otherwise xAI keeps the conversation for later retrieval (rule 4) | Each request resends the history |
 | Conversation in memory on both sides | Rule 4: nothing is stored without consent. The app says so if the server forgets | Lost when either process ends. The server must run as one process |
 | Stateless JWTs | No database in P1 | One device cannot be revoked alone. Rotating `SANTA_JWT_SECRET` revokes all |
 | Refresh token in app-private DataStore, excluded from backup | Android isolates it from other apps | Readable on a rooted phone. Keystore encryption is planned for P4 |
@@ -99,6 +101,7 @@ Android libraries are the newest found that accept **compileSdk 35**, judged by 
 | Android Gradle Plugin | 8.13.2 | FastAPI | 0.168.1 |
 | Gradle | 8.14.9 | Uvicorn | 0.58.0 |
 | Kotlin / KSP | 2.2.21 / 2.2.21-2.0.5 | Pydantic | 2.14.4 |
+| | | httpx | 0.29.0 |
 | Compose BOM | 2025.12.01 | pydantic-settings | 2.16.4 |
 | Hilt | 2.57.2 | anthropic | 2.22.0 |
 | OkHttp | 5.3.2 | PyJWT | 2.15.1 |

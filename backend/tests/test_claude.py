@@ -137,7 +137,10 @@ async def test_network_failure_is_retryable() -> None:
 @pytest.mark.live
 @pytest.mark.skipif(os.environ.get("SANTA_LIVE_TEST") != "1", reason="real Claude call not enabled")
 async def test_live_claude() -> None:
-    client = ClaudeClient(Settings())
+    settings = Settings()
+    if settings.llm_provider != "anthropic":
+        pytest.skip(f"SANTA_LLM_PROVIDER is {settings.llm_provider}, not anthropic")
+    client = ClaudeClient(settings)
     assert client.configured, "ANTHROPIC_API_KEY is missing from backend/.env"
     question = [ChatMessage("user", "నమస్కారం! ఒక్క వాక్యంలో నీ పేరు చెప్పు.")]
     events = [event async for event in client.stream_reply("You are SANTA.", question)]

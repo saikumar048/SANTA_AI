@@ -13,24 +13,30 @@ from santa.auth.tokens import TokenService
 from santa.core.config import Settings
 from santa.core.logging import configure_logging, log
 from santa.llm.base import LLMClient
-from santa.llm.claude import ClaudeClient
+from santa.llm.factory import KEY_VARIABLES, create_llm
 from santa.state import AppState
 
 
 def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level)
-    client = llm or ClaudeClient(settings)
+    client = llm or create_llm(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        log("server_started", model=settings.llm_model, llm=type(client).__name__)
+        log(
+            "server_started",
+            provider=settings.llm_provider,
+            model=settings.llm_model,
+            llm=type(client).__name__,
+            llm_configured=client.configured,
+        )
         if not client.configured:
             log(
                 "llm_not_configured",
                 level=logging.ERROR,
-                hint="Set ANTHROPIC_API_KEY in backend/.env. Until then every message "
-                "gets an error, never a made-up reply.",
+                hint=f"Set {KEY_VARIABLES[settings.llm_provider]} in backend/.env. Until then "
+                "every message gets an error, never a made-up reply.",
             )
         yield
         await client.close()

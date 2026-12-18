@@ -6,7 +6,7 @@ The wire format between the Android app and the backend. The source of truth is 
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `GET /health` | none | Process status and whether an API key is set. It does not call Claude |
+| `GET /health` | none | Process status and whether an API key is set for the chosen provider. It does not call the LLM |
 | `POST /v1/auth/device` | pairing code or refresh token | Get tokens |
 | `GET /v1/config` | access token | Protocol version, limits, languages. The app does not use it yet |
 
@@ -58,10 +58,10 @@ Every accepted `user_text` ends in exactly one `assistant_done` or `error`, unle
 | `auth_expired` | Access token expired. Refresh and reconnect |
 | `unsupported_protocol_version`, `unsupported_type`, `invalid_message`, `message_too_long` | The message was not accepted |
 | `busy` | A reply is still in progress |
-| `llm_not_configured` | No `ANTHROPIC_API_KEY`. There is never a stand-in reply |
-| `llm_auth_failed`, `llm_bad_request` | Claude rejected the key or the request settings |
+| `llm_not_configured` | No key for the chosen provider (`XAI_API_KEY` or `ANTHROPIC_API_KEY`). There is never a stand-in reply |
+| `llm_auth_failed`, `llm_bad_request` | The provider rejected the key or the request settings |
 | `llm_rate_limited`, `llm_unavailable` | Temporary. Try again |
-| `llm_refused` | Claude declined to answer |
+| `llm_refused` | Claude declined to answer (Anthropic only) |
 | `internal` | Server bug. See its log |
 
 ### Heartbeat, reconnect and resume

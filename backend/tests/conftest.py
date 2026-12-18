@@ -15,6 +15,7 @@ PAIRING_CODE = "test-pairing-code"
 def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "ANTHROPIC_API_KEY": None,
+        "XAI_API_KEY": None,
         "llm_model": "test-model",
         "jwt_secret": "unit-test-signing-value-0123456789abcdef",
         "pairing_code": PAIRING_CODE,
@@ -24,12 +25,14 @@ def make_settings(**overrides: Any) -> Settings:
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Tests must never pick up a developer's real key or settings."""
+def _clean_env(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must never pick up a developer's real key or settings. Live tests may."""
     import os
 
+    if request.node.get_closest_marker("live"):
+        return
     for name in list(os.environ):
-        if name.startswith(("SANTA_", "ANTHROPIC_")) and name != "SANTA_LIVE_TEST":
+        if name.startswith(("SANTA_", "ANTHROPIC_", "XAI_")) and name != "SANTA_LIVE_TEST":
             monkeypatch.delenv(name)
 
 
