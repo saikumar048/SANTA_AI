@@ -108,5 +108,5 @@ async def config(
         protocol_version=PROTOCOL_VERSION,
         max_message_chars=state.settings.max_message_chars,
         languages=list(LanguagePreference),
-        implemented_phase=1,
+        implemented_phase=2,
     )

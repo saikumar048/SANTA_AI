@@ -14,6 +14,7 @@ from santa.core.config import PROVIDERS, Settings
 from santa.core.logging import configure_logging, log
 from santa.llm.base import LLMClient
 from santa.llm.factory import create_llm
+from santa.llm.retry import RetryingClient
 from santa.state import AppState
 
 
@@ -47,7 +48,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         llm=client,
         tokens=TokenService(settings),
         sessions=SessionStore(settings.max_sessions),
-        conversation=Conversation(client, settings.max_history_turns),
+        conversation=Conversation(
+            RetryingClient(client, settings.llm_first_text_seconds), settings.max_history_turns
+        ),
     )
     app.include_router(rest.router)
     app.include_router(ws.router)

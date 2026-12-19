@@ -7,12 +7,13 @@ flowchart LR
   subgraph Phone["Android app (device authority)"]
     UI["feature:assistant / settings / permissions"]
     DOM["domain: models + repository interfaces"]
-    DATA["core:data: repositories, tokens, settings"]
+    DATA["core:data: repositories, tokens, settings, speech"]
     NET["core:network: protocol, WebSocket, auth"]
     TOOLS["Tool executor + approval UI (P3)"]:::later
     MEM["Encrypted memory (P4)"]:::later
     UI --> DOM
     DATA --> DOM
+    DATA <-->|"audio stays on the phone side"| SPEECH["Android speech services"]
     DATA --> NET
     TOOLS -.-> DATA
     MEM -.-> DATA
@@ -39,12 +40,12 @@ Dashed parts do not exist yet.
 | Module | Type | Holds |
 |---|---|---|
 | `:app` | app | `Application`, activity, navigation, build-type settings |
-| `:domain` | pure Kotlin | Models, repository interfaces, URL validation. No Android, no libraries beyond coroutines |
+| `:domain` | pure Kotlin | Models, repository and speech interfaces, URL validation. No Android, no libraries beyond coroutines |
 | `:core:network` | pure Kotlin | Protocol models, `SantaConnection` (reconnect, ping), `AuthApi` |
-| `:core:data` | Android | Repository implementations, DataStore, connectivity, Hilt bindings |
+| `:core:data` | Android | Repository implementations, DataStore, connectivity, Hilt bindings, and `speech/`: `AndroidSpeechRecognizer`, `AndroidSpeechSynthesizer` |
 | `:core:ui` | Android | Theme, icons, shared screen layout |
-| `:feature:assistant` | Android | Chat screen and ViewModel |
-| `:feature:settings` | Android | Pairing, server URL, reply language |
+| `:feature:assistant` | Android | Chat screen, voice controls, microphone permission, and the ViewModel with the voice state machine |
+| `:feature:settings` | Android | Pairing, server URL, reply language, voice settings, Voice status screen |
 | `:feature:permissions` | Android | About and permissions explained |
 
 Features depend on `:domain` and `:core:ui`, never on `:core:data` or on each other. Later: `:feature:tools` (P3), `:feature:memory` (P4), `:feature:notifications` and `:feature:screen` (P5).
@@ -57,11 +58,12 @@ Features depend on `:domain` and `:core:ui`, never on `:core:data` or on each ot
 | `santa.auth` | Pairing, JWTs, throttling |
 | `santa.core` | Settings from the environment, structured logs |
 | `santa.llm` | `LLMClient` interface and four implementations chosen by `SANTA_LLM_PROVIDER`: Claude (Anthropic SDK), and over `httpx`: Grok (xAI Responses API), Gemini (Interactions API) and OpenRouter (Responses API) |
+| `santa.language` | Language and script detection, reply language tag |
 | `santa.agents` | Session store and single-turn orchestration |
 | `santa.protocol` | Wire models, the source of truth for the contract |
 | `santa.prompts` | SANTA's system prompt |
 
-Later: `santa.language` (P2), `santa.tools` and `santa.safety` (P3), `santa.memory` (P4). They are not created early, because an empty package looks like a feature.
+Later: `santa.tools` and `santa.safety` (P3), `santa.memory` (P4). They are not created early, because an empty package looks like a feature.
 
 ## Changes from the proposed architecture
 
@@ -86,6 +88,38 @@ Later: `santa.language` (P2), `santa.tools` and `santa.safety` (P3), `santa.memo
 | Refresh token in app-private DataStore, excluded from backup | Android isolates it from other apps | Readable on a rooted phone. Keystore encryption is planned for P4 |
 | Resend with the same `message_id` | A dropped connection never loses a message or bills a finished one twice | The server keeps the last 20 replies of each session |
 | Refusal fallback (beta) on by default | If Claude's safety classifier declines a harmless message, the API retries it on another model | Set `SANTA_LLM_REFUSAL_FALLBACK=false` to disable |
+
+## Voice (Phase 2)
+
+```mermaid
+stateDiagram-v2
+  Idle --> Listening: tap the microphone
+  Listening --> Recognizing: silence, or Stop and send
+  Recognizing --> Thinking: words sent as user_text
+  Thinking --> Speaking: reply complete
+  Speaking --> Idle: finished or stopped
+  Speaking --> Listening: user taps the microphone
+  Listening --> Idle: cancel, or screen hidden
+  Listening --> Failed
+  Recognizing --> Failed
+  Speaking --> Failed
+  Failed --> Listening: try again
+```
+
+- **The microphone is open only in `Listening`**, which always shows a red light and a stop button. It closes on silence, Stop, Cancel, or when the chat screen is hidden, after 15 s without speech, and after 60 s of speech.
+- **No foreground service.** Android lets an app use the microphone while its activity is visible, and SANTA does nothing with sound otherwise. A `microphone` service is for capture that continues in the background.
+- **Where audio goes.** If Android's on-device recognizer reports the language as installed (Android 13 and later can be asked), SANTA uses it. Otherwise it uses the phone's speech service, and says on the chat screen that this may send audio to its maker. It never switches from the first to the second by itself. SANTA's backend receives text only.
+- **"Auto" cannot detect the spoken language.** The recognizer must be told the language first. Auto uses the language of the last message, then the phone's, then English.
+- **Audio focus.** Speech asks for `AUDIOFOCUS_GAIN_TRANSIENT` and stops when another app takes it. At targetSdk 35 only the top app or a foreground service is granted focus, which fits: SANTA speaks only on screen.
+- **Package visibility.** `:core:data` declares `<queries>` for `android.speech.RecognitionService` and `android.intent.action.TTS_SERVICE`. Without them Android 11 and later hide both.
+- **Coming change.** Android's reference marks `isOnDeviceRecognitionAvailable` and `createOnDeviceSpeechRecognizer` as deprecated in a future version, in favour of `EXTRA_PREFER_OFFLINE`. They are current in SDK 35. Revisit when compileSdk moves.
+
+| Decision | Reason | Cost |
+|---|---|---|
+| Detect languages with word lists, not a model call | No delay, no cost, and it works when the model is busy | On 32 new sentences it got 27 right and called 5 undetermined, none wrong. English words that the recognizer writes in an Indian script are not seen as mixed |
+| Tell the model about the detected language only for romanized text | Scripts speak for themselves; romanized text is where models slip | The system prompt varies, so Claude's prompt cache is used less for such messages |
+| Retry a busy provider 3 times, only before the first text | A retry after text would contradict what the user has read | A busy turn takes a few seconds longer to fail |
+| Say aloud every finished reply, with one mute button | Simple to predict | Someone who only types has to mute once |
 
 ## Safety design
 
@@ -116,6 +150,7 @@ Android libraries are the newest found that accept **compileSdk 35**, judged by 
 |---|---|---|
 | Edge-to-edge | Enforced at targetSdk 35 | Done in P1 with `enableEdgeToEdge` and inset padding |
 | Play target level | Since 31 Aug 2026, new apps and updates must target **API 36** | Blocks Play release at targetSdk 35. Sideloading is unaffected. Planned for P8 |
-| Microphone | A foreground service needs type `microphone` and its permission, and cannot start from the background | P2 |
+| Microphone | Usable while the activity is visible. A foreground service, needed only for background capture, would need type `microphone` | Done in P2, without a service |
+| Audio focus | At targetSdk 35, granted only to the top app or a foreground service | Done in P2: speech stops when the screen is hidden |
 | Exact alarms | `SCHEDULE_EXACT_ALARM` is denied by default on new installs and needs a settings visit. `USE_EXACT_ALARM` is automatic, but Play limits it to apps such as alarm clocks and calendars | P3. Try the system clock app's `ACTION_SET_ALARM` first, which needs neither |
 | Notifications | `POST_NOTIFICATIONS` is a runtime permission from Android 13 | P3 |

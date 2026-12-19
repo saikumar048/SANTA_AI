@@ -33,9 +33,16 @@ def connect(client: TestClient, token: str | None = None) -> WebSocketTestSessio
     return client.websocket_connect("/v1/ws", headers=bearer(token))
 
 
+def receive(ws: WebSocketTestSession) -> dict[str, Any]:
+    """The next message other than language_info, which test_language_info_comes_first covers."""
+    while (message := ws.receive_json())["type"] == "language_info":
+        pass
+    return message
+
+
 def read_reply(ws: WebSocketTestSession) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     deltas = []
-    while (message := ws.receive_json())["type"] == "assistant_text_delta":
+    while (message := receive(ws))["type"] == "assistant_text_delta":
         deltas.append(message)
     return deltas, message
 
@@ -79,6 +86,7 @@ def test_reply_streams_in_order_then_completes(client: TestClient) -> None:
         "text": "Hello there",
         "stop_reason": "complete",
         "context_reset": False,
+        "reply_language": "en",
     }
     assert done["session_id"] == sent["session_id"]
 
@@ -150,7 +158,7 @@ def test_disconnect_mid_reply_cancels_and_resend_restarts(client: TestClient, ll
     llm.gate = asyncio.Event()
     with connect(client, token) as ws:
         ws.send_json(message)
-        assert ws.receive_json()["type"] == "assistant_text_delta"
+        assert receive(ws)["type"] == "assistant_text_delta"
     wait_until(lambda: llm.cancelled == 1)
     llm.gate = None
     with connect(client, token) as ws:
@@ -167,7 +175,7 @@ def test_resend_on_new_connection_takes_over_a_stuck_one(client: TestClient, llm
     llm.gate = asyncio.Event()
     with connect(client, token) as old:
         old.send_json(message)
-        old.receive_json()
+        receive(old)
         llm.gate = None
         with connect(client, token) as new:
             new.send_json(message)
@@ -183,7 +191,7 @@ def test_ping_is_answered_and_second_message_is_busy_mid_reply(
     ping = {**user_text(session=session), "type": "ping", "payload": {}}
     with connect(client) as ws:
         ws.send_json(user_text(session=session))
-        ws.receive_json()
+        receive(ws)
         ws.send_json(ping)
         pong = ws.receive_json()
         ws.send_json(user_text("impatient", session))
@@ -204,7 +212,7 @@ def test_back_to_back_turns_are_never_busy(client: TestClient) -> None:
 def test_missing_api_key_gives_an_error_and_no_reply() -> None:
     with TestClient(create_app(make_settings())) as client, connect(client) as ws:
         ws.send_json(user_text())
-        error = ws.receive_json()
+        error = receive(ws)
     assert error["type"] == "error"
     assert error["payload"]["code"] == "llm_not_configured"
     assert "ANTHROPIC_API_KEY" in error["payload"]["message"]
@@ -304,3 +312,91 @@ def test_history_is_trimmed_to_the_limit(llm: FakeLLM) -> None:
             ws.send_json(user_text(f"m{turn}", session, prior_turns=turn))
             assert read_reply(ws)[1]["payload"]["context_reset"] is False
     assert [m.text for m in llm.calls[-1][1] if m.role == "user"] == ["m2", "m3", "m4"]
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "script", "mixed"),
+    [
+        ("naaku oka alarm set cheyyi", "te", "Latn", True),
+        ("నువ్వు ఎలా ఉన్నావు?", "te", "Telu", False),
+        ("what is the time", "en", "Latn", False),
+    ],
+)
+def test_language_info_comes_first(
+    client: TestClient, text: str, language: str, script: str, mixed: bool
+) -> None:
+    sent = user_text(text)
+    with connect(client) as ws:
+        ws.send_json(sent)
+        info = ws.receive_json()
+        assert ws.receive_json()["type"] == "assistant_text_delta"
+    assert info["type"] == "language_info"
+    confidence = info["payload"].pop("confidence")
+    assert 0.6 <= confidence <= 1
+    assert info["payload"] == {
+        "reply_to": sent["message_id"],
+        "language": language,
+        "script": script,
+        "code_mixed": mixed,
+    }
+
+
+@pytest.mark.parametrize(
+    ("reply", "tag"),
+    [
+        ("నమస్కారం", "te"),
+        ("Sare, nenu cheppanu", "te-Latn"),
+        ("Hello there", "en"),
+        ("Zzyzx", "te-Latn"),  # Unrecognizable, so the user's language decides.
+        ("👍", None),
+    ],
+)
+def test_reply_language_tag(client: TestClient, llm: FakeLLM, reply: str, tag: str | None) -> None:
+    llm.chunks = [reply]
+    with connect(client) as ws:
+        ws.send_json(user_text("naaku oka joke cheppu"))
+        assert read_reply(ws)[1]["payload"]["reply_language"] == tag
+
+
+def test_romanized_input_and_script_setting_change_the_instructions(
+    client: TestClient, llm: FakeLLM
+) -> None:
+    with connect(client) as ws:
+        for payload in (
+            {},
+            {"reply_script": "native"},
+            {"reply_script": "native", "language_preference": "en"},
+        ):
+            ws.send_json(user_text("naaku oka joke cheppu please", **payload))
+            read_reply(ws)
+    match, native, english = (system for system, _ in llm.calls)
+    assert "looks like Telugu mixed with English, written in Latin letters" in match
+    assert "# Script preference" not in match
+    assert "in their own scripts" in native
+    assert "# Script preference" not in english
+
+
+def test_phase_1_app_without_reply_script_still_works(client: TestClient) -> None:
+    sent = user_text()
+    assert "reply_script" not in sent["payload"]
+    with connect(client) as ws:
+        ws.send_json(sent)
+        assert read_reply(ws)[1]["type"] == "assistant_done"
+
+
+def test_busy_provider_is_retried_then_explained(
+    client: TestClient, llm: FakeLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("santa.llm.retry._FIRST_DELAY_SECONDS", 0)
+    llm.busy_times = 2
+    with connect(client) as ws:
+        ws.send_json(user_text())
+        assert read_reply(ws)[1]["payload"]["text"] == "Hello there"
+        assert len(llm.calls) == 3
+        llm.busy_times = 3
+        ws.send_json(user_text())
+        error = read_reply(ws)[1]
+    assert error["type"] == "error"
+    assert error["payload"]["code"] == "llm_unavailable"
+    assert "busy right now" in error["payload"]["message"]
+    assert error["payload"]["retryable"] is True

@@ -263,6 +263,7 @@ def test_websocket_protocol_is_unchanged_with_xai(capsys: pytest.CaptureFixture[
                     "payload": {"text": "hi", "language_preference": "auto", "prior_turns": 0},
                 }
             )
+            assert ws.receive_json()["type"] == "language_info"
             received = [ws.receive_json() for _ in range(3)]
     assert [m["type"] for m in received] == [
         "assistant_text_delta",
@@ -275,6 +276,7 @@ def test_websocket_protocol_is_unchanged_with_xai(capsys: pytest.CaptureFixture[
         "text": "Hello",
         "stop_reason": "complete",
         "context_reset": False,
+        "reply_language": "en",
     }
     assert '"model": "grok-4.7-served"' in capsys.readouterr().out
 

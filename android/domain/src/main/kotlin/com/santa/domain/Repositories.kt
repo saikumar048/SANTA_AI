@@ -25,6 +25,8 @@ interface SettingsRepository {
 
     suspend fun setLanguage(language: Language)
 
+    suspend fun updateVoice(change: (VoiceSettings) -> VoiceSettings)
+
     /** Exchanges [code] for device tokens. The URL and tokens are saved only on success. */
     suspend fun pair(backendUrl: String, code: String): PairingResult
 

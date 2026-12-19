@@ -13,7 +13,7 @@ from santa import protocol as p
 
 CONTRACT = Path(__file__).resolve().parents[2] / "contract"
 MESSAGES: list[type[BaseModel]] = [
-    p.UserText, p.Ping, p.Pong, p.AssistantTextDelta, p.AssistantDone, p.Error,
+    p.UserText, p.Ping, p.Pong, p.LanguageInfo, p.AssistantTextDelta, p.AssistantDone, p.Error,
 ]  # fmt: skip
 
 
@@ -33,6 +33,9 @@ def describe() -> dict[str, Any]:
         "reserved_types": sorted(p.RESERVED_TYPES),
         "enums": {
             "language_preference": sorted(p.LanguagePreference),
+            "detected_language": sorted(p.DetectedLanguage),
+            "script": sorted(p.Script),
+            "reply_script": sorted(p.ReplyScript),
             "error_code": sorted(p.ErrorCode),
             "stop_reason": sorted(p.StopReason),
         },

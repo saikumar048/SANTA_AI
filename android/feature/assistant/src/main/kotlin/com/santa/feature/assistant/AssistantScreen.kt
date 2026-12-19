@@ -1,5 +1,10 @@
 package com.santa.feature.assistant
 
+import android.Manifest
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,16 +48,37 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.santa.core.ui.openAppSettings
+import com.santa.core.ui.openVoiceInstaller
 import com.santa.domain.ChatItem
 import com.santa.domain.ConnectionStatus
+import com.santa.domain.DetectedLanguage
 import com.santa.domain.ReplyStatus
 import com.santa.core.ui.R as UiR
 
 @Composable
-fun AssistantRoute(onOpenSettings: () -> Unit, viewModel: AssistantViewModel = hiltViewModel()) {
+fun AssistantRoute(
+    onOpenSettings: () -> Unit,
+    onOpenVoiceStatus: () -> Unit,
+    viewModel: AssistantViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val microphone = Manifest.permission.RECORD_AUDIO
+    val askPermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        val canAskAgain = activity?.shouldShowRequestPermissionRationale(microphone) == true
+        viewModel.onPermissionResult(granted, canAskAgain)
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown()
+        // Rotation recreates the screen at once, so it does not end what is going on.
+        onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onHidden() }
+    }
     AssistantScreen(
         state = state,
         onDraftChange = viewModel::onDraftChange,
@@ -59,6 +86,28 @@ fun AssistantRoute(onOpenSettings: () -> Unit, viewModel: AssistantViewModel = h
         onRetryReply = viewModel::onRetryReply,
         onReconnect = viewModel::onReconnect,
         onOpenSettings = onOpenSettings,
+        voice = VoiceActions(
+            onMic = {
+                val granted = ContextCompat.checkSelfPermission(context, microphone) == PERMISSION_GRANTED
+                viewModel.onMicTapped(granted)
+            },
+            onCancelListening = viewModel::onCancelListening,
+            onStopSpeaking = viewModel::onStopSpeaking,
+            onDismissProblem = viewModel::onProblemDismissed,
+            onSpeakRepliesChange = viewModel::onSpeakRepliesChange,
+            onLanguageChange = viewModel::onListenLanguageChange,
+            onAskPermission = {
+                viewModel.onMicPromptDismissed()
+                askPermission.launch(microphone)
+            },
+            onDismissPrompt = viewModel::onMicPromptDismissed,
+            onOpenAppSettings = {
+                viewModel.onMicPromptDismissed()
+                context.openAppSettings()
+            },
+            onInstallVoice = { context.openVoiceInstaller(enginePackage = null) },
+            onOpenVoiceStatus = onOpenVoiceStatus,
+        ),
     )
 }
 
@@ -71,12 +120,21 @@ fun AssistantScreen(
     onRetryReply: () -> Unit,
     onReconnect: () -> Unit,
     onOpenSettings: () -> Unit,
+    voice: VoiceActions = VoiceActions(),
 ) {
+    state.micPrompt?.let { MicPromptDialog(it, voice) }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.assistant_title)) },
                 actions = {
+                    val speak = state.voiceSettings.speakReplies
+                    IconButton(onClick = { voice.onSpeakRepliesChange(!speak) }) {
+                        Icon(
+                            painterResource(if (speak) UiR.drawable.ic_volume else UiR.drawable.ic_volume_off),
+                            stringResource(if (speak) R.string.voice_mute else R.string.voice_unmute),
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             painterResource(UiR.drawable.ic_settings),
@@ -96,7 +154,8 @@ fun AssistantScreen(
         ) {
             ConnectionBar(state.connection, onReconnect, onOpenSettings)
             Transcript(state, onRetryReply, Modifier.weight(1f))
-            InputBar(state, onDraftChange, onSend)
+            VoiceBar(state, voice)
+            InputBar(state, onDraftChange, onSend, voice)
         }
     }
 }
@@ -167,7 +226,10 @@ private fun Transcript(state: AssistantUiState, onRetryReply: () -> Unit, modifi
         items(state.items.asReversed(), key = { it.id }) { item ->
             when (item) {
                 is ChatItem.User -> Bubble(Alignment.CenterEnd, MaterialTheme.colorScheme.primaryContainer) {
-                    Text(item.text)
+                    Column {
+                        Text(item.text)
+                        item.detected?.let { DetectedNote(it) }
+                    }
                 }
                 is ChatItem.Assistant -> Bubble(
                     Alignment.CenterStart,
@@ -185,6 +247,18 @@ private fun Transcript(state: AssistantUiState, onRetryReply: () -> Unit, modifi
             }
         }
     }
+}
+
+/** Shown only when it says something the bubble does not: romanized or mixed text. */
+@Composable
+private fun DetectedNote(detected: DetectedLanguage) {
+    if (detected.confidence < 0.6 || !(detected.romanized || detected.codeMixed)) return
+    val text = when {
+        detected.romanized && detected.codeMixed -> R.string.detected_romanized_mixed
+        detected.romanized -> R.string.detected_romanized
+        else -> R.string.detected_mixed
+    }
+    Text(stringResource(text, detected.language.nativeName), style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable
@@ -224,19 +298,33 @@ private fun Reply(reply: ChatItem.Assistant, connection: ConnectionStatus, onRet
 }
 
 @Composable
-private fun InputBar(state: AssistantUiState, onDraftChange: (String) -> Unit, onSend: () -> Unit) {
+private fun InputBar(
+    state: AssistantUiState,
+    onDraftChange: (String) -> Unit,
+    onSend: () -> Unit,
+    voice: VoiceActions,
+) {
+    val listening = state.voice is VoiceState.Listening
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedTextField(
-                value = state.draft,
+                value = state.input,
+                readOnly = !state.inputEditable,
                 onValueChange = onDraftChange,
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(stringResource(R.string.assistant_input_hint)) },
                 maxLines = 5,
                 shape = MaterialTheme.shapes.extraLarge,
             )
-            IconButton(onClick = {}, enabled = false, modifier = Modifier.padding(bottom = 4.dp)) {
-                Icon(painterResource(UiR.drawable.ic_mic), stringResource(R.string.assistant_mic))
+            IconButton(
+                onClick = voice.onMic,
+                enabled = listening || state.canListen,
+                modifier = Modifier.padding(bottom = 4.dp),
+            ) {
+                Icon(
+                    painterResource(if (listening) UiR.drawable.ic_stop else UiR.drawable.ic_mic),
+                    stringResource(if (listening) R.string.assistant_mic_stop else R.string.assistant_mic),
+                )
             }
             FilledIconButton(
                 onClick = onSend,
@@ -246,12 +334,6 @@ private fun InputBar(state: AssistantUiState, onDraftChange: (String) -> Unit, o
                 Icon(painterResource(UiR.drawable.ic_send), stringResource(R.string.assistant_send))
             }
         }
-        Text(
-            stringResource(R.string.assistant_mic_caption),
-            Modifier.fillMaxWidth().padding(top = 4.dp, end = 8.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-        )
+        ListenCaption(state, voice)
     }
 }

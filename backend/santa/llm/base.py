@@ -27,13 +27,19 @@ class Completed:
 
 
 class LLMError(Exception):
-    """A failure whose message is safe and useful to show to the user."""
+    """A failure whose message is safe and useful to show to the user.
 
-    def __init__(self, code: ErrorCode, message: str, *, retryable: bool) -> None:
+    `busy` means the provider was overloaded or rate-limiting, so RetryingClient may try again.
+    """
+
+    def __init__(
+        self, code: ErrorCode, message: str, *, retryable: bool, busy: bool = False
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.retryable = retryable
+        self.busy = busy
 
 
 class LLMClient(Protocol):

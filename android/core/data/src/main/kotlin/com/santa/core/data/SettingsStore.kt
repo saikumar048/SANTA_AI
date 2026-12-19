@@ -4,10 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.santa.domain.AppSettings
 import com.santa.domain.Language
 import com.santa.domain.Pairing
+import com.santa.domain.VoiceSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -43,6 +45,7 @@ class SettingsStore @Inject constructor(
                 prefs[PAIRING_REJECTED] == true -> Pairing.REJECTED
                 else -> Pairing.NONE
             },
+            voice = voice(prefs),
         )
     }.distinctUntilChanged()
 
@@ -59,6 +62,26 @@ class SettingsStore @Inject constructor(
 
     suspend fun setLanguage(language: Language) {
         store.edit { it[LANGUAGE] = language.tag }
+    }
+
+    suspend fun updateVoice(change: (VoiceSettings) -> VoiceSettings) {
+        store.edit {
+            val new = change(voice(it))
+            it[RECOGNITION] = new.recognition.tag
+            it[SPEAK_REPLIES] = new.speakReplies
+            it[SPEECH_RATE] = new.speechRate
+            it[NATIVE_SCRIPT] = new.nativeScript
+        }
+    }
+
+    private fun voice(prefs: Preferences): VoiceSettings {
+        val default = VoiceSettings()
+        return VoiceSettings(
+            recognition = Language.fromTag(prefs[RECOGNITION]),
+            speakReplies = prefs[SPEAK_REPLIES] ?: default.speakReplies,
+            speechRate = (prefs[SPEECH_RATE] ?: default.speechRate).coerceIn(VoiceSettings.RATES),
+            nativeScript = prefs[NATIVE_SCRIPT] ?: default.nativeScript,
+        )
     }
 
     suspend fun saveCredentials(credentials: Credentials) {
@@ -82,5 +105,9 @@ class SettingsStore @Inject constructor(
         val PAIRING_REJECTED = booleanPreferencesKey("pairing_rejected")
         val DEVICE_ID = stringPreferencesKey("device_id")
         val LANGUAGE = stringPreferencesKey("language")
+        val RECOGNITION = stringPreferencesKey("recognition_language")
+        val SPEAK_REPLIES = booleanPreferencesKey("speak_replies")
+        val SPEECH_RATE = floatPreferencesKey("speech_rate")
+        val NATIVE_SCRIPT = booleanPreferencesKey("native_script")
     }
 }

@@ -5,9 +5,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.santa.core.data.speech.AndroidSpeechRecognizer
+import com.santa.core.data.speech.AndroidSpeechSynthesizer
 import com.santa.core.network.SantaConnection
 import com.santa.domain.ConversationRepository
+import com.santa.domain.PhoneLanguages
 import com.santa.domain.SettingsRepository
+import com.santa.domain.SpeechRecognizerGateway
+import com.santa.domain.SpeechSynthesizerGateway
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -32,7 +37,18 @@ internal abstract class DataModule {
     @Binds
     abstract fun connectivity(implementation: AndroidConnectivityMonitor): ConnectivityMonitor
 
+    @Binds
+    abstract fun recognizer(implementation: AndroidSpeechRecognizer): SpeechRecognizerGateway
+
+    @Binds
+    abstract fun synthesizer(implementation: AndroidSpeechSynthesizer): SpeechSynthesizerGateway
+
     companion object {
+        @Provides
+        fun phoneLanguages(@ApplicationContext context: Context) = PhoneLanguages {
+            context.resources.configuration.locales.let { list -> List(list.size()) { list[it].toLanguageTag() } }
+        }
+
         @Provides
         @Singleton
         fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =

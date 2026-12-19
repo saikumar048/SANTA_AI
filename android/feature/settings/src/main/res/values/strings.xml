@@ -11,7 +11,17 @@
     <string name="settings_not_paired">Not paired</string>
     <string name="settings_rejected">The server no longer accepts this phone. Pair again.</string>
     <string name="settings_language">Reply language</string>
-    <string name="settings_language_help">Auto replies in the language you write in.</string>
+    <string name="settings_language_help">Auto replies in the language you use.</string>
+    <string name="settings_voice">Voice</string>
+    <string name="settings_voice_help">SANTA listens only after you tap the microphone, and only on the chat screen.</string>
+    <string name="settings_voice_status">Voice status on this phone</string>
+    <string name="settings_speak">Speak replies</string>
+    <string name="settings_speak_help">Reads each finished reply aloud, typed or spoken.</string>
+    <string name="settings_script">Reply in Indian scripts</string>
+    <string name="settings_script_help">For messages typed in English letters, such as \"naaku oka joke cheppu\". Off: SANTA replies in English letters too, which voices often mispronounce. On: it replies in the language\'s own script, which sounds better.</string>
+    <string name="settings_rate">Speech speed: %1$.1f×</string>
+    <string name="settings_listen">Language to listen for</string>
+    <string name="settings_listen_help">Android must know the language before you speak. Auto uses the language of your last message, or the phone\'s language at first. If it guesses wrong, choose one here or under the text box.</string>
     <string name="settings_about">About and permissions</string>
 
     <string name="pair_malformed">Enter an address like https://santa.example.com or http://10.0.2.2:8000.</string>
@@ -20,4 +30,28 @@
     <string name="pair_throttled">Too many wrong codes. Wait a minute and try again.</string>
     <string name="pair_unreachable">Can\'t reach that address. Check that the server is running.</string>
     <string name="pair_unexpected">That address answered, but not like a SANTA server.</string>
+
+    <string name="status_title">Voice status</string>
+    <string name="status_service">Speech recognition service: %1$s</string>
+    <string name="status_no_service">This phone has no speech recognition service.</string>
+    <string name="status_engine">Text-to-speech engine: %1$s</string>
+    <string name="status_no_engine">This phone has no working text-to-speech engine.</string>
+    <string name="status_refresh">Check again</string>
+    <string name="status_speech_settings">Speech settings</string>
+    <string name="status_language">%1$s (%2$s)</string>
+    <string name="status_listen_device">Listening: works on this phone, without sending audio.</string>
+    <string name="status_listen_service">Listening: works through the speech service, which may send audio to its servers.</string>
+    <string name="status_listen_unknown">Listening: the speech service does not say whether it supports this language. Try it.</string>
+    <string name="status_listen_downloading">Listening: being downloaded.</string>
+    <string name="status_listen_downloadable">Listening: not installed. It can be downloaded.</string>
+    <string name="status_listen_none">Listening: not available on this phone.</string>
+    <string name="status_speak_installed">Speaking: voice installed.</string>
+    <string name="status_speak_online">Speaking: online voice only. Reply text is sent to the engine\'s servers. Install the voice to keep it on the phone.</string>
+    <string name="status_speak_missing">Speaking: voice not installed.</string>
+    <string name="status_speak_unsupported">Speaking: the engine has no voice for this language.</string>
+    <string name="status_speak_no_engine">Speaking: not available on this phone.</string>
+    <string name="status_download">Download for use on this phone</string>
+    <string name="status_requested">Download requested</string>
+    <string name="status_install">Install voice</string>
+    <string name="status_note">This is what the phone reports. Only a try shows how well a language is understood or spoken.</string>
 </resources>

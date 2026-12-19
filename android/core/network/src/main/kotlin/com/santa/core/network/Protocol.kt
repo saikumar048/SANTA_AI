@@ -18,10 +18,14 @@ import java.util.UUID
 
 const val PROTOCOL_VERSION = "1"
 const val STOP_REASON_TRUNCATED = "truncated"
+const val SCRIPT_LATIN = "Latn"
+const val REPLY_SCRIPT_MATCH = "match"
+const val REPLY_SCRIPT_NATIVE = "native"
 
 internal const val TYPE_USER_TEXT = "user_text"
 internal const val TYPE_PING = "ping"
 internal const val TYPE_PONG = "pong"
+internal const val TYPE_LANGUAGE = "language_info"
 internal const val TYPE_DELTA = "assistant_text_delta"
 internal const val TYPE_DONE = "assistant_done"
 internal const val TYPE_ERROR = "error"
@@ -47,6 +51,7 @@ data class UserTextPayload(
     val text: String,
     @SerialName("language_preference") val languagePreference: String,
     @SerialName("prior_turns") val priorTurns: Int,
+    @SerialName("reply_script") val replyScript: String = REPLY_SCRIPT_MATCH,
 )
 
 @Serializable
@@ -54,6 +59,15 @@ internal class PingPayload
 
 @Serializable
 data class PongPayload(@SerialName("reply_to") val replyTo: String)
+
+@Serializable
+data class LanguageInfoPayload(
+    @SerialName("reply_to") val replyTo: String,
+    val language: String,
+    val script: String,
+    val confidence: Double,
+    @SerialName("code_mixed") val codeMixed: Boolean,
+)
 
 @Serializable
 data class AssistantTextDeltaPayload(
@@ -68,6 +82,8 @@ data class AssistantDonePayload(
     val text: String,
     @SerialName("stop_reason") val stopReason: String,
     @SerialName("context_reset") val contextReset: Boolean,
+    /** BCP 47, such as "te" or "te-Latn". Null if unknown, or from a Phase 1 server. */
+    @SerialName("reply_language") val replyLanguage: String? = null,
 )
 
 @Serializable
@@ -80,6 +96,8 @@ data class ErrorPayload(
 
 sealed interface ServerMessage {
     data class Pong(val payload: PongPayload) : ServerMessage
+
+    data class LanguageInfo(val payload: LanguageInfoPayload) : ServerMessage
 
     data class TextDelta(val payload: AssistantTextDeltaPayload) : ServerMessage
 
@@ -112,6 +130,7 @@ internal fun decodeServerMessage(raw: String): ServerMessage? = try {
     val payload = envelope.payload
     when (envelope.type) {
         TYPE_PONG -> ServerMessage.Pong(protocolJson.decodeFromJsonElement(payload))
+        TYPE_LANGUAGE -> ServerMessage.LanguageInfo(protocolJson.decodeFromJsonElement(payload))
         TYPE_DELTA -> ServerMessage.TextDelta(protocolJson.decodeFromJsonElement(payload))
         TYPE_DONE -> ServerMessage.Done(protocolJson.decodeFromJsonElement(payload))
         TYPE_ERROR -> ServerMessage.Error(protocolJson.decodeFromJsonElement(payload))

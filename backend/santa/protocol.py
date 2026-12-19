@@ -21,7 +21,6 @@ RESERVED_TYPES = frozenset(
         "approval_request",
         "approval_response",
         "memory_proposal",
-        "language_info",
     }
 )
 
@@ -34,6 +33,35 @@ class LanguagePreference(StrEnum):
     TAMIL = "ta"
     KANNADA = "kn"
     MALAYALAM = "ml"
+
+
+class DetectedLanguage(StrEnum):
+    ENGLISH = "en"
+    TELUGU = "te"
+    HINDI = "hi"
+    TAMIL = "ta"
+    KANNADA = "kn"
+    MALAYALAM = "ml"
+    UNDETERMINED = "und"
+
+
+class Script(StrEnum):
+    """ISO 15924 codes."""
+
+    LATIN = "Latn"
+    TELUGU = "Telu"
+    DEVANAGARI = "Deva"
+    TAMIL = "Taml"
+    KANNADA = "Knda"
+    MALAYALAM = "Mlym"
+    UNKNOWN = "Zyyy"
+
+
+class ReplyScript(StrEnum):
+    """How to write an Indian language when the user types it in Latin letters."""
+
+    MATCH = "match"
+    NATIVE = "native"
 
 
 class ErrorCode(StrEnum):
@@ -67,6 +95,8 @@ class UserTextPayload(_Model):
     # Completed turns the client believes this session has. If the server remembers
     # fewer (it restarted), it says so instead of silently losing context.
     prior_turns: int = Field(ge=0)
+    # Added in Phase 2. Optional, so a Phase 1 app still works.
+    reply_script: ReplyScript = ReplyScript.MATCH
 
 
 class PingPayload(_Model):
@@ -75,6 +105,16 @@ class PingPayload(_Model):
 
 class PongPayload(_Model):
     reply_to: UUID
+
+
+class LanguageInfoPayload(_Model):
+    """What the server detected in the user's message."""
+
+    reply_to: UUID
+    language: DetectedLanguage
+    script: Script
+    confidence: float = Field(ge=0, le=1)
+    code_mixed: bool
 
 
 class AssistantTextDeltaPayload(_Model):
@@ -88,6 +128,8 @@ class AssistantDonePayload(_Model):
     text: str
     stop_reason: StopReason
     context_reset: bool
+    # BCP 47, e.g. "te", or "te-Latn" for romanized Telugu. Null if undetermined. Added in Phase 2.
+    reply_language: str | None = None
 
 
 class ErrorPayload(_Model):
@@ -119,6 +161,11 @@ class Pong(_Envelope):
     payload: PongPayload
 
 
+class LanguageInfo(_Envelope):
+    type: Literal["language_info"] = "language_info"
+    payload: LanguageInfoPayload
+
+
 class AssistantTextDelta(_Envelope):
     type: Literal["assistant_text_delta"] = "assistant_text_delta"
     payload: AssistantTextDeltaPayload
@@ -136,10 +183,11 @@ class Error(_Envelope):
 
 ClientMessage = Annotated[UserText | Ping, Field(discriminator="type")]
 ServerMessage = Annotated[
-    Pong | AssistantTextDelta | AssistantDone | Error, Field(discriminator="type")
+    Pong | LanguageInfo | AssistantTextDelta | AssistantDone | Error,
+    Field(discriminator="type"),
 ]
 AnyMessage = Annotated[
-    UserText | Ping | Pong | AssistantTextDelta | AssistantDone | Error,
+    UserText | Ping | Pong | LanguageInfo | AssistantTextDelta | AssistantDone | Error,
     Field(discriminator="type"),
 ]
 

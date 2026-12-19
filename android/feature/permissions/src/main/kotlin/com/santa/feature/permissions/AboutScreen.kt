@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.santa.core.ui.SubScreen
 
-/** Information only: Phase 1 requests no runtime permission. */
+/** Information only. The microphone is asked for on the chat screen, when first used. */
 @Composable
 fun AboutScreen(versionName: String, onBack: () -> Unit) {
     SubScreen(stringResource(R.string.about_title), onBack) {
@@ -16,9 +16,9 @@ fun AboutScreen(versionName: String, onBack: () -> Unit) {
         Text(stringResource(R.string.about_data_body))
         Heading(R.string.about_now_title)
         Text(stringResource(R.string.about_internet))
+        Text(stringResource(R.string.about_mic))
         Heading(R.string.about_later_title)
         Text(stringResource(R.string.about_later_body))
-        Text(stringResource(R.string.about_mic))
         Text(stringResource(R.string.about_alarms))
         Text(stringResource(R.string.about_notifications))
     }

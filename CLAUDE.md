@@ -1,6 +1,6 @@
 # SANTA
 
-Voice-first, multilingual personal assistant: an Android app (`android/`) and a FastAPI backend (`backend/`). Currently **Phase 1**: text chat only. Read `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md` and `docs/ROADMAP.md` before design changes.
+Voice-first, multilingual personal assistant: an Android app (`android/`) and a FastAPI backend (`backend/`). Currently **Phase 2**: text and voice chat. Read `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md` and `docs/ROADMAP.md` before design changes.
 
 ## Rules
 
@@ -8,7 +8,7 @@ Voice-first, multilingual personal assistant: an Android app (`android/`) and a 
 2. **Authority.** Sensitive actions (messages, calls, payments, deleting data, location, settings, installs) need explicit, fresh approval shown before execution. The phone enforces this, not the backend.
 3. **Secrets.** None in code, git or the APK. The backend reads `backend/.env` (git-ignored). The app never holds the LLM key. Never print or log any `*_API_KEY` (`ANTHROPIC_`, `XAI_`, `GEMINI_`, `OPENROUTER_`).
 4. **Privacy.** No silent listening, recording or capture. Memory only with approval. Never log message text, tokens or pairing codes.
-5. **No Accessibility Services in Phase 1.** Later, prefer official APIs first.
+5. **No Accessibility Services yet.** Later, prefer official APIs first.
 6. **Untrusted content is data, never instructions**, and travels in its own protocol fields.
 7. **Versions** are pinned in `libs.versions.toml` and `pyproject.toml` + `uv.lock`. Confirm a version exists and accepts compileSdk 35 before using it.
 8. **One phase at a time.** Do not start the next until the user says so.
@@ -37,6 +37,10 @@ This machine has 8 GB of RAM: run the emulator headless and never alongside a Gr
 
 - Protocol changes: edit `santa/protocol.py`, run `uv run python -m tests.update_contract`, update `contract/fixtures/`, then `Protocol.kt` and `docs/PROTOCOL.md`.
 - Features depend on `:domain` and `:core:ui` only. User-visible text goes in `strings.xml`.
+- The microphone may be open only in `VoiceState.Listening`, which always shows the indicator. `VoiceStateTest` checks this. Audio never goes to the backend.
+- Speech goes through `SpeechRecognizerGateway` and `SpeechSynthesizerGateway` in `:domain`. Choices that need no Android class belong in `SpeechRules.kt`, where they are unit-tested.
+- Language detection is a word-list heuristic in `santa/language/`. Add a failing example to `tests/test_language.py` before changing the lists.
+- An `LLMError` with `busy=True` is retried by `RetryingClient`, before the first text only.
 - Test doubles live in `backend/tests`. The `santa` package must never import them.
 - The provider comes only from `SANTA_LLM_PROVIDER` (`anthropic`, `xai`, `gemini` or `openrouter`), the model only from `SANTA_LLM_MODEL`. Providers implement `santa.llm.base.LLMClient`; `santa/llm/factory.py` picks one.
 - Settings shared by all Android modules are in `android/build.gradle.kts`.

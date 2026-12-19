@@ -3,6 +3,9 @@ package com.santa.core.data
 import com.santa.core.network.ConnectionHandler
 import com.santa.core.network.LinkState
 import com.santa.core.network.OutgoingText
+import com.santa.core.network.REPLY_SCRIPT_MATCH
+import com.santa.core.network.REPLY_SCRIPT_NATIVE
+import com.santa.core.network.SCRIPT_LATIN
 import com.santa.core.network.STOP_REASON_TRUNCATED
 import com.santa.core.network.SantaConnection
 import com.santa.core.network.ServerMessage
@@ -10,6 +13,8 @@ import com.santa.core.network.UserTextPayload
 import com.santa.domain.ChatItem
 import com.santa.domain.ConnectionStatus
 import com.santa.domain.ConversationRepository
+import com.santa.domain.DetectedLanguage
+import com.santa.domain.Language
 import com.santa.domain.Pairing
 import com.santa.domain.ReplyStatus
 import com.santa.domain.SettingsRepository
@@ -34,8 +39,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The conversation of this app process. It is held in memory only: Phase 1 stores no
- * conversation on the phone, so it ends when Android stops the app.
+ * The conversation of this app process. It is held in memory only: nothing is
+ * stored on the phone, so it ends when Android stops the app.
  */
 @Singleton
 class DefaultConversationRepository @Inject constructor(
@@ -95,8 +100,10 @@ class DefaultConversationRepository @Inject constructor(
     }
 
     private suspend fun transmit(id: String, text: String) {
-        val language = settings.settings.first().language
-        val message = OutgoingText(id, sessionId, UserTextPayload(text, language.tag, completedTurns))
+        val current = settings.settings.first()
+        val script = if (current.voice.nativeScript) REPLY_SCRIPT_NATIVE else REPLY_SCRIPT_MATCH
+        val payload = UserTextPayload(text, current.language.tag, completedTurns, script)
+        val message = OutgoingText(id, sessionId, payload)
         pending = message
         nextDelta = 0
         link.send(message) // If this fails, onConnected sends it.
@@ -113,6 +120,17 @@ class DefaultConversationRepository @Inject constructor(
     override suspend fun onMessage(message: ServerMessage) = mutex.withLock {
         val id = pending?.messageId ?: return@withLock
         when (message) {
+            is ServerMessage.LanguageInfo -> if (message.payload.replyTo == id) {
+                val info = message.payload
+                val language = Language.ofLocale(info.language)
+                val detected = language?.let {
+                    val romanized = it != Language.ENGLISH && info.script == SCRIPT_LATIN
+                    DetectedLanguage(it, romanized, info.codeMixed, info.confidence)
+                }
+                _items.update { list ->
+                    list.map { if (it is ChatItem.User && it.id == id) it.copy(detected = detected) else it }
+                }
+            }
             is ServerMessage.TextDelta -> {
                 val delta = message.payload
                 // Index 0 restarts the text, because a resent message is answered from the start.
@@ -126,7 +144,8 @@ class DefaultConversationRepository @Inject constructor(
             is ServerMessage.Done -> if (message.payload.replyTo == id) {
                 val done = message.payload
                 val truncated = done.stopReason == STOP_REASON_TRUNCATED
-                setReply(id, done.text, if (truncated) ReplyStatus.Truncated else ReplyStatus.Complete)
+                val status = if (truncated) ReplyStatus.Truncated else ReplyStatus.Complete
+                setReply(id, done.text, status, Language.ofLocale(done.replyLanguage))
                 if (done.contextReset) insertContextLostBefore(id)
                 completedTurns++
                 pending = null
@@ -144,8 +163,13 @@ class DefaultConversationRepository @Inject constructor(
     private fun replyText(messageId: String): String =
         _items.value.filterIsInstance<ChatItem.Assistant>().last { it.id == replyId(messageId) }.text
 
-    private fun setReply(messageId: String, text: String, status: ReplyStatus) = _items.update { list ->
-        val reply = ChatItem.Assistant(replyId(messageId), text, status)
+    private fun setReply(
+        messageId: String,
+        text: String,
+        status: ReplyStatus,
+        language: Language? = null,
+    ) = _items.update { list ->
+        val reply = ChatItem.Assistant(replyId(messageId), text, status, language)
         list.map { if (it.id == reply.id) reply else it }
     }
 

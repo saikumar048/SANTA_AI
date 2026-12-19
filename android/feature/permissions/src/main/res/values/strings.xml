@@ -1,14 +1,14 @@
 <resources>
     <string name="about_title">About and permissions</string>
-    <string name="about_body">SANTA (Smart Autonomous Neural Technology Assistant) is a personal assistant. This version can only chat by text. It cannot act on your phone.</string>
-    <string name="about_version">Version %1$s, Phase 1</string>
+    <string name="about_body">SANTA (Smart Autonomous Neural Technology Assistant) is a personal assistant. This version can chat by text and voice. It cannot act on your phone.</string>
+    <string name="about_version">Version %1$s, Phase 2</string>
     <string name="about_data_title">Where your words go</string>
-    <string name="about_data_body">Messages you send go to the server you paired with. The owner of that server chooses which AI service writes the reply: Anthropic (Claude), xAI (Grok), Google (Gemini), or OpenRouter, which passes them on to the company that runs the chosen model. Each of these handles your messages under its own privacy terms. This phone keeps the conversation only while the app is running. The server keeps it in memory until it restarts. SANTA does not listen, record or look at your screen.</string>
+    <string name="about_data_body">Messages you send go to the server you paired with. The owner of that server chooses which AI service writes the reply: Anthropic (Claude), xAI (Grok), Google (Gemini), or OpenRouter, which passes them on to the company that runs the chosen model. Each of these handles your messages under its own privacy terms. This phone keeps the conversation only while the app is running. The server keeps it in memory until it restarts. When you speak, the phone\'s speech service turns the audio into text and may send it to its own servers; the chat screen says which applies before you start. SANTA never sends audio to your server and does not keep it. If only an online voice is installed for a language, the text of replies read aloud goes to the text-to-speech engine\'s servers. SANTA does not look at your screen.</string>
     <string name="about_now_title">Permissions used now</string>
     <string name="about_internet">Internet and network state: to reach your server and to tell you when you are offline. Android grants these without asking.</string>
     <string name="about_later_title">Not requested. Planned for later phases</string>
     <string name="about_later_body">Each will be explained and asked for only when you first use the feature. You can say no and keep using the rest.</string>
-    <string name="about_mic">Microphone: Coming in Phase 2. Only while you have started a voice session, with a visible indicator.</string>
+    <string name="about_mic">Microphone: only if you allow it, only after you tap the microphone button, and only while the chat screen is open. A red light shows while it is on. Without it you can still type.</string>
     <string name="about_alarms">Alarms and notifications: Coming in Phase 3. To set alarms and reminders you approve.</string>
     <string name="about_notifications">Reading notifications and screenshots: Coming in Phase 5. Only with your consent, and you can withdraw it.</string>
 </resources>

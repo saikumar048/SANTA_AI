@@ -7,6 +7,7 @@
   "payload": {
     "text": "నువ్వు ఎలా ఉన్నావు?",
     "language_preference": "te",
-    "prior_turns": 3
+    "prior_turns": 3,
+    "reply_script": "match"
   }
 }

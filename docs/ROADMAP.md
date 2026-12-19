@@ -8,8 +8,8 @@ Each phase starts only when you approve it, and ends with a report of what was a
 - **Acceptance:** English and Telugu messages get streamed replies in the same language. Stopping the backend shows a clear status, and it recovers by itself. No secrets in the repo. All tests pass.
 - **Risks:** 8 GB of RAM for builds and emulator. Library versions held back by compileSdk 35.
 
-## P2 Voice
-- **Scope:** `SpeechRecognizer`, `TextToSpeech`, detection of installed locales, script detection, code-mixed input, translated app text.
+## P2 Voice (built; needs a test on a real phone)
+- **Scope:** `SpeechRecognizer`, `TextToSpeech`, detection of installed locales, language and script detection, code-mixed input. Translating the app's own text was left out of the agreed scope and is not done.
 - **Deliverables:** Push-to-talk with a visible indicator, spoken replies, language-pack prompts, `language_info`.
 - **Acceptance:** A voice round trip in each language the test phone supports. A missing voice pack is explained, not silent. The microphone is off outside a session, confirmed with `dumpsys`.
 - **Risks:** Recognition quality for Telugu, Kannada, Malayalam and code-mixed speech varies by phone and may need a cloud service. Emulators are poor for audio, so a **real phone is needed**.

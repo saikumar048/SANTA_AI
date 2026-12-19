@@ -8,6 +8,7 @@ import com.santa.domain.BackendUrlResult
 import com.santa.domain.Language
 import com.santa.domain.PairingResult
 import com.santa.domain.SettingsRepository
+import com.santa.domain.VoiceSettings
 import com.santa.domain.parseBackendUrl
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onLanguageChange(language: Language) {
         viewModelScope.launch { repository.setLanguage(language) }
+    }
+
+    fun onVoiceChange(change: (VoiceSettings) -> VoiceSettings) {
+        viewModelScope.launch { repository.updateVoice(change) }
     }
 
     fun onUnpair() {

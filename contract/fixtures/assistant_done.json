@@ -8,6 +8,7 @@
     "reply_to": "0e9d2c53-7d0e-4c39-8a39-0f4f8ae1b001",
     "text": "నమస్కారం 🙏",
     "stop_reason": "complete",
-    "context_reset": false
+    "context_reset": false,
+    "reply_language": "te"
   }
 }

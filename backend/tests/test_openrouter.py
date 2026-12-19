@@ -293,6 +293,7 @@ def test_websocket_protocol_is_unchanged_with_openrouter() -> None:
                     "payload": {"text": "hi", "language_preference": "auto", "prior_turns": 0},
                 }
             )
+            assert ws.receive_json()["type"] == "language_info"
             received = [ws.receive_json() for _ in range(3)]
     assert [m["type"] for m in received] == [
         "assistant_text_delta",

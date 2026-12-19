@@ -100,6 +100,7 @@ class GeminiClient:
                             ErrorCode.LLM_UNAVAILABLE,
                             "Gemini could not finish the reply. Try again.",
                             retryable=True,
+                            busy=True,  # Seen in practice when the model is overloaded.
                         ) from RuntimeError("Gemini stream error event")
         except httpx.HTTPError as error:
             raise LLMError(
@@ -170,12 +171,14 @@ def _http_error(status: int, body: bytes) -> LLMError:
             ErrorCode.LLM_RATE_LIMITED,
             "Gemini is rate-limiting this server, or its quota is used up. Try again later.",
             retryable=True,
+            busy=True,
         )
     else:
         error = LLMError(
             ErrorCode.LLM_UNAVAILABLE,
             "The server could not get a reply from Gemini. Try again.",
             retryable=True,
+            busy=status == 503,
         )
     error.__cause__ = cause
     return error

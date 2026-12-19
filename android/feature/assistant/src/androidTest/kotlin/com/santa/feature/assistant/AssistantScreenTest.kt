@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,15 +14,21 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.santa.core.ui.SantaTheme
+import com.santa.domain.AudioRoute
 import com.santa.domain.ChatItem
 import com.santa.domain.ConnectionStatus
+import com.santa.domain.Language
+import com.santa.domain.RecognitionError
 import com.santa.domain.ReplyStatus
+import com.santa.domain.SpeechResult
+import com.santa.domain.VoiceSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,6 +53,18 @@ class AssistantScreenTest {
                 onRetryReply = { calls += "retry" },
                 onReconnect = { calls += "reconnect" },
                 onOpenSettings = { calls += "settings" },
+                voice = VoiceActions(
+                    onMic = { calls += "mic" },
+                    onCancelListening = { calls += "cancel" },
+                    onStopSpeaking = { calls += "stop" },
+                    onSpeakRepliesChange = { calls += "speak:$it" },
+                    onLanguageChange = { calls += "language:${it.tag}" },
+                    onAskPermission = { calls += "ask" },
+                    onDismissPrompt = { calls += "dismiss" },
+                    onOpenAppSettings = { calls += "settings-app" },
+                    onInstallVoice = { calls += "install" },
+                    onOpenVoiceStatus = { calls += "status" },
+                ),
             )
         }
     }
@@ -110,10 +127,98 @@ class AssistantScreenTest {
     }
 
     @Test
-    fun micIsDisabledAndLabelled() {
+    fun microphoneIndicatorShowsExactlyWhileListening() {
+        val service = state.copy(listenRoute = AudioRoute.SPEECH_SERVICE, speechService = "Google")
+        state = service
         show()
-        compose.onNodeWithContentDescription("Voice input. Not available yet.").assertIsNotEnabled()
-        compose.onNodeWithText("Voice arrives in Phase 2").assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithTag(MIC_INDICATOR).assertDoesNotExist()
+        compose.onNodeWithText("which may send it to its servers", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Speak").assertIsEnabled().performClick()
+
+        state = service.copy(voice = VoiceState.Listening(Language.TELUGU, AudioRoute.ON_DEVICE, "నాకు ఒక"))
+        // An animation that never ends: the clock must not wait for it.
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithTag(MIC_INDICATOR).assertIsDisplayed()
+        compose.onNodeWithText("Listening: తెలుగు").assertIsDisplayed()
+        compose.onNodeWithText("నాకు ఒక").assertIsDisplayed()
+        compose.onNodeWithText("Recognized on this phone").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Stop listening").assertIsEnabled().performClick()
+        compose.onNodeWithText("Stop and send").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+
+        val others = listOf(
+            VoiceState.Idle,
+            VoiceState.Recognizing("నాకు"),
+            VoiceState.Thinking,
+            VoiceState.Speaking(Language.TELUGU),
+            VoiceState.Failed(VoiceProblem.Listening(RecognitionError.NO_MATCH, Language.TELUGU)),
+        )
+        for (other in others) {
+            state = service.copy(voice = other)
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithTag(MIC_INDICATOR).assertDoesNotExist()
+        }
+        assertEquals(listOf("mic", "mic", "mic", "cancel"), calls)
+    }
+
+    @Test
+    fun speakingCanBeStoppedAndRepliesMuted() {
+        state = state.copy(voice = VoiceState.Speaking(Language.HINDI))
+        show()
+        compose.onNodeWithText("Speaking: हिन्दी").assertIsDisplayed()
+        compose.onNodeWithText("Stop").performClick()
+        compose.onNodeWithContentDescription("Mute replies").performClick()
+        state = state.copy(voiceSettings = VoiceSettings(speakReplies = false))
+        compose.onNodeWithContentDescription("Speak replies aloud").performClick()
+        assertEquals(listOf("stop", "speak:false", "speak:true"), calls)
+    }
+
+    @Test
+    fun everyVoiceProblemHasAMessageAndAWayOn() {
+        show()
+        val problems = RecognitionError.entries.map { VoiceProblem.Listening(it, Language.TAMIL) } +
+            listOf(
+                SpeechResult.VOICE_MISSING, SpeechResult.LANGUAGE_NOT_SUPPORTED, SpeechResult.NO_ENGINE,
+                SpeechResult.SOUND_UNAVAILABLE, SpeechResult.FAILED,
+            ).map { VoiceProblem.Speaking(it, Language.TAMIL) }
+        for (problem in problems) {
+            state = state.copy(voice = VoiceState.Failed(problem))
+            compose.onNodeWithText("Dismiss").assertIsDisplayed()
+        }
+        state = state.copy(
+            voice = VoiceState.Failed(VoiceProblem.Speaking(SpeechResult.VOICE_MISSING, Language.TAMIL)),
+        )
+        compose.onNodeWithText("The தமிழ் voice is not installed", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Install voice").performClick()
+        state = state.copy(
+            voice = VoiceState.Failed(VoiceProblem.Listening(RecognitionError.NO_SERVICE, Language.TAMIL)),
+        )
+        compose.onNodeWithText("Voice status").performClick()
+        assertEquals(listOf("install", "status"), calls)
+    }
+
+    @Test
+    fun permissionDialogsExplainAndOfferAWayOn() {
+        state = state.copy(micPrompt = MicPrompt.RATIONALE)
+        show()
+        compose.onNodeWithText("It listens only after you tap", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Continue").performClick()
+        state = state.copy(micPrompt = MicPrompt.DENIED)
+        compose.onNodeWithText("OK").performClick()
+        state = state.copy(micPrompt = MicPrompt.BLOCKED)
+        compose.onNodeWithText("You can keep typing", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open settings").performClick()
+        assertEquals(listOf("ask", "dismiss", "settings-app"), calls)
+    }
+
+    @Test
+    fun listeningLanguageCanBeChangedFromTheChat() {
+        show()
+        compose.onNodeWithText("Voice: Auto (English)").performClick()
+        compose.onNodeWithText("മലയാളം").performClick()
+        assertEquals(listOf("language:ml"), calls)
     }
 
     @Test

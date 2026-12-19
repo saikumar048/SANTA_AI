@@ -159,8 +159,10 @@ def _http_error(status: int, body: bytes) -> LLMError:
             ErrorCode.LLM_RATE_LIMITED,
             "OpenRouter is rate-limiting this server. Wait a moment and try again.",
             retryable=True,
+            busy=True,
         )
     elif status in (502, 503):
+        # Not marked busy: it can be permanent, and the message below says why.
         error = LLMError(
             ErrorCode.LLM_UNAVAILABLE,
             "The model is unavailable on OpenRouter right now: its providers are down, or "
@@ -193,6 +195,7 @@ def _stream_error(error_type: str) -> LLMError:
             ErrorCode.LLM_RATE_LIMITED,
             "The model's provider is rate-limiting OpenRouter. Wait a moment and try again.",
             retryable=True,
+            busy=True,
         )
     else:
         error = LLMError(

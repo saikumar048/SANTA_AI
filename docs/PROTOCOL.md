@@ -40,18 +40,21 @@ Send `Authorization: Bearer <access token>` on the handshake. A token in the URL
 
 `session_id` is chosen by the app, one per app process, and belongs to the device that used it. The server rejects unknown fields. The app ignores them, so the server can add fields first. Anything that changes meaning needs a new `protocol_version`.
 
-### Messages in Phase 1
+**Compatibility.** Phase 2 added one message and two optional fields, so the version is still `1`. A Phase 1 app works with a Phase 2 server: it ignores `language_info` and `reply_language`, and `reply_script` defaults to `match`. The reverse does not: a Phase 1 server rejects `reply_script` as an unknown field. **Update the server before the app.**
+
+### Messages
 
 | Type | Direction | Payload |
 |---|---|---|
-| `user_text` | app → server | `text`, `language_preference` (`auto`, `en`, `te`, `hi`, `ta`, `kn`, `ml`), `prior_turns` |
+| `user_text` | app → server | `text`, `language_preference` (`auto`, `en`, `te`, `hi`, `ta`, `kn`, `ml`), `prior_turns`, `reply_script` (`match` or `native`, default `match`) |
+| `language_info` | server → app | `reply_to`, `language` (`en`, `te`, `hi`, `ta`, `kn`, `ml`, `und`), `script` (ISO 15924: `Latn`, `Telu`, `Deva`, `Taml`, `Knda`, `Mlym`, `Zyyy`), `confidence` (0 to 1), `code_mixed` |
 | `assistant_text_delta` | server → app | `reply_to`, `index` (from 0), `text` |
-| `assistant_done` | server → app | `reply_to`, `text` (the whole reply), `stop_reason` (`complete`, `truncated`), `context_reset` |
+| `assistant_done` | server → app | `reply_to`, `text` (the whole reply), `stop_reason` (`complete`, `truncated`), `context_reset`, `reply_language` (BCP 47, or null) |
 | `error` | server → app | `reply_to` (or null), `code`, `message` (fit to show the user), `retryable` |
 | `ping` | app → server | none |
 | `pong` | server → app | `reply_to` |
 
-Every accepted `user_text` ends in exactly one `assistant_done` or `error`, unless the connection drops. One turn runs at a time per session.
+Every accepted `user_text` ends in exactly one `assistant_done` or `error`, unless the connection drops. A `language_info` about the message comes before the first delta, except when a finished reply is replayed. One turn runs at a time per session.
 
 | Error code | Meaning |
 |---|---|
@@ -60,9 +63,17 @@ Every accepted `user_text` ends in exactly one `assistant_done` or `error`, unle
 | `busy` | A reply is still in progress |
 | `llm_not_configured` | No key for the chosen provider (`ANTHROPIC_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`). There is never a stand-in reply |
 | `llm_auth_failed`, `llm_bad_request` | The provider rejected the key or the request settings. OpenRouter also uses `llm_bad_request` for no credit, a spending limit, a blocked request or an unknown model; the message says which |
-| `llm_rate_limited`, `llm_unavailable` | Temporary. Try again |
+| `llm_rate_limited`, `llm_unavailable` | Temporary. When the provider is busy (HTTP 429 or 503), the server has already tried three times, 1 to 2.5 s apart, before any text was shown. Also sent if the provider is silent for 90 s |
 | `llm_refused` | Claude declined to answer (Anthropic only) |
 | `internal` | Server bug. See its log |
+
+### Languages
+
+Voice adds no audio to the protocol. The phone turns speech into text, and the server cannot tell a spoken message from a typed one.
+
+- `language_info` is the server's guess about the user's message. It is a heuristic in `santa/language/`, not a model call. `und` means it could not tell.
+- `reply_language` tells the phone which voice to use. It comes from the reply's own text: `te` for Telugu script, `te-Latn` for Telugu in Latin letters.
+- `reply_script: "native"` asks for Indian scripts even when the user types in Latin letters. Voices read romanized text badly, so this sounds better, but it no longer mirrors how the user writes. That is why it is a setting, off by default.
 
 ### Heartbeat, reconnect and resume
 
@@ -94,7 +105,6 @@ Not implemented: sending one returns `unsupported_type`. This is the intended de
 
 | Type | Direction | Phase | Intent |
 |---|---|---|---|
-| `language_info` | both | P2 | Detected language and script, voices installed on the phone |
 | `tool_call` | server → app | P3 | `call_id`, `tool`, `arguments`, `risk`. A request, never a command |
 | `approval_request`, `approval_response` | both | P3 | What the user was shown and what they chose. Bound to one `call_id` and its exact arguments, used once, and expiring |
 | `tool_result` | app → server | P3 | `status` (`succeeded`, `failed`, `denied`, `unverified`), `verified`, `untrusted_content` |

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     llm_model: str = Field(min_length=1)
     llm_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None = None
     llm_max_tokens: int = Field(default=16000, ge=256)
+    # A provider that sends nothing for this long is given up on.
+    llm_first_text_seconds: float = Field(default=90, gt=0)
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     llm_refusal_fallback: bool = False  # Anthropic only

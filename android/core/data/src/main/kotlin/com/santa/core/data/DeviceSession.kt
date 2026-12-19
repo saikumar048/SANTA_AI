@@ -9,6 +9,7 @@ import com.santa.domain.AppSettings
 import com.santa.domain.Language
 import com.santa.domain.PairingResult
 import com.santa.domain.SettingsRepository
+import com.santa.domain.VoiceSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,6 +37,8 @@ class DeviceSession(
     override val settings: Flow<AppSettings> = store.settings
 
     override suspend fun setLanguage(language: Language) = store.setLanguage(language)
+
+    override suspend fun updateVoice(change: (VoiceSettings) -> VoiceSettings) = store.updateVoice(change)
 
     override suspend fun pair(backendUrl: String, code: String): PairingResult = mutex.withLock {
         when (val result = api.register(backendUrl, store.deviceId(), code)) {

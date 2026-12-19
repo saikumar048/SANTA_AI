@@ -26,6 +26,7 @@ class ContractTest {
         TYPE_USER_TEXT to UserTextPayload.serializer(),
         TYPE_PING to PingPayload.serializer(),
         TYPE_PONG to PongPayload.serializer(),
+        TYPE_LANGUAGE to LanguageInfoPayload.serializer(),
         TYPE_DELTA to AssistantTextDeltaPayload.serializer(),
         TYPE_DONE to AssistantDonePayload.serializer(),
         TYPE_ERROR to ErrorPayload.serializer(),
@@ -74,9 +75,20 @@ class ContractTest {
     }
 
     @Test
-    fun `stop reason constant exists on the backend`() {
-        val reasons = description.getValue("enums").jsonObject.getValue("stop_reason").jsonArray
-        assertTrue(reasons.any { it.jsonPrimitive.content == STOP_REASON_TRUNCATED })
+    fun `constants exist on the backend`() {
+        fun values(name: String) = description.getValue("enums").jsonObject.getValue(name).jsonArray
+            .map { it.jsonPrimitive.content }
+        assertTrue(STOP_REASON_TRUNCATED in values("stop_reason"))
+        assertTrue(SCRIPT_LATIN in values("script"))
+        assertEquals(listOf(REPLY_SCRIPT_MATCH, REPLY_SCRIPT_NATIVE), values("reply_script"))
+    }
+
+    @Test
+    fun `a Phase 1 server's final message is still understood`() {
+        val done = contract.resolve("fixtures/assistant_done.json").readText()
+        val old = done.replace(Regex(",\\s*\"reply_language\": \"te\""), "")
+        assertTrue("reply_language" !in old)
+        assertNull((decodeServerMessage(old) as ServerMessage.Done).payload.replyLanguage)
     }
 
     @Test

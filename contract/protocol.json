@@ -12,11 +12,19 @@
     "user_text": [
       "language_preference",
       "prior_turns",
+      "reply_script",
       "text"
     ],
     "ping": [],
     "pong": [
       "reply_to"
+    ],
+    "language_info": [
+      "code_mixed",
+      "confidence",
+      "language",
+      "reply_to",
+      "script"
     ],
     "assistant_text_delta": [
       "index",
@@ -25,6 +33,7 @@
     ],
     "assistant_done": [
       "context_reset",
+      "reply_language",
       "reply_to",
       "stop_reason",
       "text"
@@ -39,7 +48,6 @@
   "reserved_types": [
     "approval_request",
     "approval_response",
-    "language_info",
     "memory_proposal",
     "tool_call",
     "tool_result"
@@ -53,6 +61,28 @@
       "ml",
       "ta",
       "te"
+    ],
+    "detected_language": [
+      "en",
+      "hi",
+      "kn",
+      "ml",
+      "ta",
+      "te",
+      "und"
+    ],
+    "script": [
+      "Deva",
+      "Knda",
+      "Latn",
+      "Mlym",
+      "Taml",
+      "Telu",
+      "Zyyy"
+    ],
+    "reply_script": [
+      "match",
+      "native"
     ],
     "error_code": [
       "auth_expired",

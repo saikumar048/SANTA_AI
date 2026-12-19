@@ -23,6 +23,7 @@ from santa.protocol import (
     Error,
     ErrorCode,
     ErrorPayload,
+    LanguageInfo,
     Ping,
     Pong,
     PongPayload,
@@ -197,7 +198,9 @@ class _Connection:
                 message.session_id, message.message_id, ErrorCode.INTERNAL, text, True
             )
 
-    async def _send(self, message: Pong | AssistantTextDelta | AssistantDone | Error) -> None:
+    async def _send(
+        self, message: Pong | LanguageInfo | AssistantTextDelta | AssistantDone | Error
+    ) -> None:
         await self._ws.send_text(message.model_dump_json())
 
     async def _error(

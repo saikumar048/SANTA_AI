@@ -123,12 +123,14 @@ def _http_error(status: int) -> LLMError:
             ErrorCode.LLM_RATE_LIMITED,
             "xAI is rate-limiting this server. Wait a moment and try again.",
             retryable=True,
+            busy=True,
         )
     else:
         error = LLMError(
             ErrorCode.LLM_UNAVAILABLE,
             "The server could not get a reply from xAI. Try again.",
             retryable=True,
+            busy=status == 503,
         )
     error.__cause__ = cause
     return error

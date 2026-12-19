@@ -8,6 +8,7 @@ import com.santa.core.network.DeviceTokens
 import com.santa.domain.Language
 import com.santa.domain.Pairing
 import com.santa.domain.PairingResult
+import com.santa.domain.VoiceSettings
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -49,6 +50,15 @@ class DeviceSessionTest {
         assertEquals(Pairing.NONE, settings.pairing)
         assertEquals(Language.AUTO, settings.language)
         assertEquals(AccessToken.NotPaired, session.accessToken())
+    }
+
+    @Test
+    fun `voice settings are saved and a stored rate outside the range is corrected`() = runTest {
+        val session = session()
+        assertEquals(VoiceSettings(), session.settings.first().voice)
+        session.updateVoice { it.copy(recognition = Language.TELUGU, speakReplies = false, nativeScript = true) }
+        session.updateVoice { it.copy(speechRate = 9f) }
+        assertEquals(VoiceSettings(Language.TELUGU, false, 2f, true), session.settings.first().voice)
     }
 
     @Test

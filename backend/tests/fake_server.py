@@ -26,7 +26,7 @@ CHUNKS = [
 ]
 
 if __name__ == "__main__":
-    os.environ.setdefault("SANTA_LLM_MODEL", "fake-model")
+    os.environ.setdefault("SANTA_LLM_MODEL", "claude-fake-model")
     os.environ.setdefault("SANTA_JWT_SECRET", secrets.token_urlsafe(48))
     os.environ.setdefault("SANTA_PAIRING_CODE", secrets.token_hex(5))
     settings = Settings(_env_file=None)

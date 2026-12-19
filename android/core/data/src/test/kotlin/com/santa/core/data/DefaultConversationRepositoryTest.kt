@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.santa.core.network.AssistantDonePayload
 import com.santa.core.network.AssistantTextDeltaPayload
 import com.santa.core.network.ErrorPayload
+import com.santa.core.network.LanguageInfoPayload
 import com.santa.core.network.LinkState
 import com.santa.core.network.OutgoingText
 import com.santa.core.network.SantaConnection
@@ -11,10 +12,12 @@ import com.santa.core.network.ServerMessage
 import com.santa.domain.AppSettings
 import com.santa.domain.ChatItem
 import com.santa.domain.ConnectionStatus
+import com.santa.domain.DetectedLanguage
 import com.santa.domain.Language
 import com.santa.domain.Pairing
 import com.santa.domain.ReplyStatus
 import com.santa.domain.SettingsRepository
+import com.santa.domain.VoiceSettings
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -78,6 +81,33 @@ class DefaultConversationRepositoryTest {
         repository.onMessage(done("నమస్కారం"))
         assertEquals("నమస్కారం" to ReplyStatus.Complete, repository.reply().run { text to status })
         assertEquals(listOf("hi"), repository.items.value.filterIsInstance<ChatItem.User>().map { it.text })
+    }
+
+    @Test
+    fun `languages reach the chat and the script setting reaches the server`() = runTest {
+        val repository = repository()
+        repository.send("naaku oka joke cheppu please")
+        assertEquals("match", sent.last().payload.replyScript)
+        val info = LanguageInfoPayload(sent.last().messageId, "te", "Latn", 0.9, codeMixed = true)
+        repository.onMessage(ServerMessage.LanguageInfo(info))
+        repository.onMessage(delta(0, "Sare"))
+        assertEquals(null, repository.reply().language)
+        repository.onMessage(
+            ServerMessage.Done(AssistantDonePayload(sent.last().messageId, "Sare", "complete", false, "te-Latn")),
+        )
+        assertEquals(
+            DetectedLanguage(Language.TELUGU, romanized = true, codeMixed = true, confidence = 0.9),
+            (repository.items.value.first() as ChatItem.User).detected,
+        )
+        assertEquals(Language.TELUGU, repository.reply().language)
+
+        appSettings.value = appSettings.value.copy(voice = VoiceSettings(nativeScript = true))
+        repository.send("??")
+        assertEquals("native", sent.last().payload.replyScript)
+        repository.onMessage(
+            ServerMessage.LanguageInfo(LanguageInfoPayload(sent.last().messageId, "und", "Zyyy", 0.0, false)),
+        )
+        assertEquals(null, repository.items.value.filterIsInstance<ChatItem.User>().last().detected)
     }
 
     @Test

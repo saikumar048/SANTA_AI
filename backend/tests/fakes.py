@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator, Sequence
 
 from santa.llm.base import ChatMessage, Completed, LLMError, TextDelta
-from santa.protocol import StopReason
+from santa.protocol import ErrorCode, StopReason
 
 
 class FakeLLM:
@@ -19,11 +19,15 @@ class FakeLLM:
         self.gate: asyncio.Event | None = None
         self.calls: list[tuple[str, list[ChatMessage]]] = []
         self.cancelled = 0
+        self.busy_times = 0
 
     async def stream_reply(
         self, system: str, messages: Sequence[ChatMessage]
     ) -> AsyncGenerator[TextDelta | Completed, None]:
         self.calls.append((system, list(messages)))
+        if self.busy_times > 0:
+            self.busy_times -= 1
+            raise LLMError(ErrorCode.LLM_UNAVAILABLE, "overloaded", retryable=True, busy=True)
         finished = False
         try:
             for i, chunk in enumerate(self.chunks):

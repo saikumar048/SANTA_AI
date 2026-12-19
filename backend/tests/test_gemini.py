@@ -195,6 +195,7 @@ async def test_http_errors_are_translated(
     with pytest.raises(LLMError) as raised:
         await collect(client(handler))
     assert (raised.value.code, raised.value.retryable) == (code, retryable)
+    assert raised.value.busy is (status in (429, 503))
     assert "upstream detail" not in raised.value.message
     assert TEST_KEY not in raised.value.message
     assert str(raised.value.__cause__) == f"Gemini HTTP {status} {reason}"
@@ -305,6 +306,7 @@ def test_websocket_protocol_is_unchanged_with_gemini() -> None:
                     "payload": {"text": "hi", "language_preference": "auto", "prior_turns": 0},
                 }
             )
+            assert ws.receive_json()["type"] == "language_info"
             received = [ws.receive_json() for _ in range(3)]
     assert [m["type"] for m in received] == [
         "assistant_text_delta",
@@ -316,6 +318,7 @@ def test_websocket_protocol_is_unchanged_with_gemini() -> None:
         "text": "Hello",
         "stop_reason": "complete",
         "context_reset": False,
+        "reply_language": "en",
     }
 
 

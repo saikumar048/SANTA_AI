@@ -39,11 +39,15 @@ class AssistantViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun model(saved: SavedStateHandle = SavedStateHandle()) = AssistantViewModel(
+        repository, FakeSettings(), FakeRecognizer(), FakeSynthesizer(), { listOf("en-IN") }, saved,
+    )
+
     private fun reply(status: ReplyStatus) = ChatItem.Assistant("r", "text", status)
 
     @Test
     fun `sending trims the draft and clears it`() = runTest {
-        val model = AssistantViewModel(repository, SavedStateHandle())
+        val model = model()
         model.state.test {
             assertFalse(awaitItem().canSend)
             model.onDraftChange("  హాయ్  ")
@@ -56,7 +60,7 @@ class AssistantViewModelTest {
 
     @Test
     fun `cannot send while disconnected, blank or mid-reply, and the draft is kept`() = runTest {
-        val model = AssistantViewModel(repository, SavedStateHandle(mapOf("draft" to "hello")))
+        val model = model(SavedStateHandle(mapOf("draft" to "hello")))
         model.state.test {
             assertTrue(awaitItem().canSend)
             for (down in ConnectionStatus.entries - ConnectionStatus.CONNECTED) {
@@ -80,7 +84,7 @@ class AssistantViewModelTest {
 
     @Test
     fun `streamed text reaches the ui state`() = runTest {
-        val model = AssistantViewModel(repository, SavedStateHandle())
+        val model = model()
         model.state.test {
             awaitItem()
             for (text in listOf("న", "నమ", "నమస్కారం")) {
@@ -92,7 +96,7 @@ class AssistantViewModelTest {
 
     @Test
     fun `retry actions are forwarded`() = runTest {
-        val model = AssistantViewModel(repository, SavedStateHandle())
+        val model = model()
         model.onRetryReply()
         model.onReconnect()
         coVerify { repository.retryLast() }
