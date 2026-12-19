@@ -154,21 +154,17 @@ private fun Transcript(state: AssistantUiState, onRetryReply: () -> Unit, modifi
         return
     }
     val listState = rememberLazyListState()
-    val lastText = (state.items.last() as? ChatItem.Assistant)?.text
-    // Follow a growing reply, unless the user has scrolled up to read something else.
-    LaunchedEffect(state.items.size) { listState.scrollToItem(state.items.lastIndex, Int.MAX_VALUE) }
-    LaunchedEffect(lastText) {
-        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-        if (!listState.isScrollInProgress && lastVisible == state.items.lastIndex) {
-            listState.scrollToItem(state.items.lastIndex, Int.MAX_VALUE)
-        }
-    }
+    LaunchedEffect(state.items.size) { listState.scrollToItem(0) }
+    // Reversed, so item 0 is the newest and the list keeps its position from the bottom edge.
+    // The newest message then stays visible while a reply grows and when rotation, insets or
+    // the keyboard shrink the list after it was laid out.
     LazyColumn(
         modifier.fillMaxWidth().padding(horizontal = 12.dp),
         state = listState,
+        reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
-        items(state.items, key = { it.id }) { item ->
+        items(state.items.asReversed(), key = { it.id }) { item ->
             when (item) {
                 is ChatItem.User -> Bubble(Alignment.CenterEnd, MaterialTheme.colorScheme.primaryContainer) {
                     Text(item.text)
