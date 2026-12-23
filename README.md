@@ -81,3 +81,4 @@ These use a fake LLM or stubbed HTTP. To make one real, billed call to the provi
 | "The SANTA server has no … API key" | Set the key the message names in `backend/.env` and restart the backend |
 | "The server no longer accepts this phone" | `SANTA_JWT_SECRET` changed or the phone was away over 30 days. Pair again |
 | Backend stops with a validation error | `.env` lacks `SANTA_LLM_MODEL`, `SANTA_JWT_SECRET` (32+ characters) or `SANTA_PAIRING_CODE` (8+), or the model or effort does not fit `SANTA_LLM_PROVIDER` |
+# SANTA_AI
